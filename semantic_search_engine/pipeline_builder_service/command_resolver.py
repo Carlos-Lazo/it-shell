@@ -4,7 +4,7 @@ from semantic_search_engine.shared.contracts import CandidateCommand
 
 class CommandResolver:
     def __init__(self, corpus_path: Path): self.corpus_path, self.cache=corpus_path, {}
-    def resolve(self, alias: str, retrieval_score: float) -> CandidateCommand:
+    def resolve(self, alias: str, retrieval_score: float = 0.0) -> CandidateCommand:
         category, raw_id=alias.rsplit(':', 1)
         source_id=int(raw_id)
         if category not in self.cache:
