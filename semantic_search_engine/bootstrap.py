@@ -24,8 +24,8 @@ def create_engine(config_path: Path, assistant_backend: str | None = None):
         if assistant_backend is None
         else assistant_backend
     )
-    if not isinstance(selected_assistant, str) or selected_assistant not in {"rules", "ollama"}:
-        raise ValueError("assistant_backend debe ser 'rules' u 'ollama'")
+    if not isinstance(selected_assistant, str) or selected_assistant not in {"rules", "ollama", "react"}:
+        raise ValueError("assistant_backend debe ser 'rules', 'ollama' o 'react'")
     assistant = (
         OllamaAssistant(
             model=config.ollama_model,
@@ -57,6 +57,18 @@ def create_engine(config_path: Path, assistant_backend: str | None = None):
             encoder,
             config.allowed_categories,
         )
+
+    if selected_assistant == "react":
+        from semantic_search_engine.agent import AgentService, ReactCommandAgent
+        api_base = f"{config.ollama_base_url.rstrip('/')}/v1"
+        react_agent = ReactCommandAgent(
+            retriever=retriever,
+            command_resolver=CommandResolver(config.corpus_path),
+            model_id=config.ollama_model,
+            api_base=api_base,
+            timeout=config.ollama_timeout,
+        )
+        assistant = AgentService(react_agent)
     retrieval=RetrievalService(
         QueryAnalyzer(),
         RulePlanner(),

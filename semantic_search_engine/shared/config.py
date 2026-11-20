@@ -78,8 +78,8 @@ def load_config(path: Path) -> EngineConfig:
     if not 0 <= hybrid_alpha <= 1:
         raise ValueError("hybrid_alpha debe ser un número entre 0 y 1")
     assistant_backend = data.get('assistant', 'rules')
-    if not isinstance(assistant_backend, str) or assistant_backend not in {'rules', 'ollama'}:
-        raise ValueError("assistant debe ser 'rules' u 'ollama'")
+    if not isinstance(assistant_backend, str) or assistant_backend not in {'rules', 'ollama', 'react'}:
+        raise ValueError("assistant debe ser 'rules', 'ollama' o 'react'")
     ollama_model = data.get('ollama_model', 'qwen2.5:1.5b')
     if not isinstance(ollama_model, str) or not ollama_model.strip():
         raise ValueError("ollama_model debe ser un nombre de modelo no vacío")

@@ -20,9 +20,9 @@ def main(argv: list[str] | None = None) -> None:
     parser.add_argument("--top-k", type=int, default=50)
     parser.add_argument(
         "--assistant",
-        choices=("rules", "ollama"),
+        choices=("rules", "ollama", "react"),
         default=None,
-        help="Asistente para selección y explicación (por defecto, reglas deterministas)",
+        help="Asistente para selección y explicación ('rules', 'ollama' o 'react' multi-paso)",
     )
     args = parser.parse_args(argv)
     engine = (
