@@ -1,5 +1,5 @@
 ESTADO DEL PROYECTO IT-SHELL
-Actualizado: 2026-11-11
+Actualizado: 2026-11-20
 
 1. PROPOSITO
 
@@ -168,14 +168,16 @@ ASPECTOS A DESTACAR
   registra modelo, digest y fallbacks.
 - Trazabilidad: `evaluation/retrieval_snapshot_v2.json` registra los artefactos
   y sus hashes para que las métricas se vinculen a un snapshot concreto.
+- Nueva Arquitectura ReAct Planificada: Se definió en `docs/final_refinament.md`
+  el paso a un agente multi-paso con smolagents y sandbox en `bwrap` (Bubblewrap)
+  para verificar la funcionalidad y argumentos de los comandos generados.
 
 PRÓXIMOS PASOS
 
-1. Completar la evaluación end-to-end y funcional del flujo con Ollama; mantener
-   separado el benchmark de selección ya ejecutado.
-2. Revisar errores de retrieval/selección y resolver la trazabilidad del
-   snapshot BGE.
-3. Continuar comparaciones BM25/híbridas sobre corpus y configuración
-   alineados, sin reemplazar FAISS hasta demostrar mejora.
-4. Llevar validaciones y pruebas Python/Go a CI y cerrar la política de
-   distribución de artefactos.
+1. Fase 1: Implementar módulo de Sandbox descartable en `semantic_search_engine/sandbox/`
+   usando `bwrap` sin privilegios de root para validar ejecución y efectos en el filesystem.
+2. Fase 2: Integrar el agente ReAct con `smolagents` conectando a Ollama local
+   y soportando comparativamente `qwen2.5:1.5b` y `qwen2.5-coder:1.5b`.
+3. Fase 3: Evaluación funcional comparativa end-to-end (`qwen2.5:1.5b` vs `qwen2.5-coder:1.5b`)
+   sobre las 122 consultas de `evaluation/capacity/plain_source.yaml` en sandbox `bwrap`.
+4. Fase 4: Consolidación final del informe para la presentación/tesis de grado.
