@@ -203,6 +203,120 @@ desgloses por idioma/partición y la procedencia están en el informe JSON y
 Markdown indicados arriba. Estos resultados describen esta muestra y no validan
 la corrección integral de argumentos ni la ejecución segura de comandos.
 
+### Evaluación de selección estructurada con sandbox
+
+El protocolo actual (v5) hace retrieval en Python y entrega los cinco aliases
+mejor posicionados a Ollama en una única llamada a `/api/chat` con modo JSON.
+El modelo solo puede devolver `selected_alias` y `explanation`; el programa
+rechaza aliases no incluidos en la lista y obtiene el comando canónico del
+corpus. No hay tool-calling ni reintentos de razonamiento. Si Ollama falla, el
+JSON no cumple el esquema o el alias no es candidato, se conserva BGE Top-1 y
+se registra una causa de fallback.
+
+El evaluador también ejecuta la propuesta canónica en Bubblewrap, obligatorio
+en benchmarks reales. Si Bubblewrap o sus namespaces no están disponibles, la
+evaluación falla; no degrada silenciosamente a un directorio temporal.
+
+El informe separa la exactitud del alias/comando seleccionado de la del
+comando propuesto (ambas a nivel del nombre base, no de sus argumentos).
+Se reportan por separado: validez de la respuesta JSON, alias válido dentro de
+los candidatos, exactitud del modelo solo cuando selecciona sin fallback,
+exactitud del fallback, exactitud global, causa de fallback y latencia. El
+símbolo de consola refleja solo el acierto del comando contra la etiqueta.
+
+Primero corré un piloto de 12 consultas por modelo, con archivos distintos de
+los resultados del protocolo ReAct anterior:
+
+```bash
+HF_HUB_OFFLINE=1 TRANSFORMERS_OFFLINE=1 OMP_NUM_THREADS=2 PYTHONPATH=. \
+  dataset_builder/indexer/.venv/bin/python evaluation/evaluate_react_pipeline.py \
+  --model qwen2.5:1.5b \
+  --limit 12 \
+  --output evaluation/capacity/structured_qwen_1_5b_pilot.json \
+  --markdown-output evaluation/capacity/structured_qwen_1_5b_pilot.md
+
+HF_HUB_OFFLINE=1 TRANSFORMERS_OFFLINE=1 OMP_NUM_THREADS=2 PYTHONPATH=. \
+  dataset_builder/indexer/.venv/bin/python evaluation/evaluate_react_pipeline.py \
+  --model qwen2.5-coder:1.5b \
+  --limit 12 \
+  --output evaluation/capacity/structured_coder_1_5b_pilot.json \
+  --markdown-output evaluation/capacity/structured_coder_1_5b_pilot.md
+```
+
+Revisá que ambos pilotos tengan respuestas JSON válidas, alias seleccionados
+solo dentro de los candidatos y sin fallbacks por formato/alias. Si el contrato
+se sostiene en los 12 casos, corré el benchmark completo (122 consultas) con
+estos comandos:
+
+```bash
+HF_HUB_OFFLINE=1 TRANSFORMERS_OFFLINE=1 OMP_NUM_THREADS=2 PYTHONPATH=. \
+  dataset_builder/indexer/.venv/bin/python evaluation/evaluate_react_pipeline.py \
+  --model qwen2.5:1.5b \
+  --output evaluation/capacity/structured_qwen_1_5b_evaluation.json \
+  --markdown-output evaluation/capacity/structured_qwen_1_5b_report.md
+
+HF_HUB_OFFLINE=1 TRANSFORMERS_OFFLINE=1 OMP_NUM_THREADS=2 PYTHONPATH=. \
+  dataset_builder/indexer/.venv/bin/python evaluation/evaluate_react_pipeline.py \
+  --model qwen2.5-coder:1.5b \
+  --output evaluation/capacity/structured_coder_1_5b_evaluation.json \
+  --markdown-output evaluation/capacity/structured_coder_1_5b_report.md
+```
+
+Los checkpoints se guardan tras cada consulta y solo se reanudan si coinciden
+modelo/digest, corpus, índice, consultas y protocolo. Repetí el mismo comando
+tras una interrupción; no reutilices checkpoints de protocolo v4. Para cambiar
+el endpoint o el timeout por solicitud, usa `--ollama-url` o `--model-timeout`.
+
+**Límite funcional:** el reporte distingue si el comando propuesto terminó con
+código 0 dentro de Bubblewrap. No interpreta automáticamente los criterios de
+aceptación en lenguaje natural de `plain_source.yaml`; exit code 0 no prueba que
+el resultado cumpla el objetivo, que los argumentos sean correctos ni que el
+comando sea funcionalmente adecuado. Los criterios deben convertirse en
+aserciones y fixtures explícitos antes de publicar una tasa de cumplimiento
+funcional.
+
+#### Resultados históricos de ReAct con tool-calling (protocolo v4)
+
+Las dos ejecuciones completas usaron Ollama 0.40.13, Bubblewrap y las mismas
+122 consultas (86 development, 36 test), el mismo índice y corpus. Los informes
+con los datos por consulta y la procedencia son:
+[`react_1_5b_report.md`](capacity/react_1_5b_report.md) /
+[`react_1_5b_evaluation.json`](capacity/react_1_5b_evaluation.json) y
+[`react_coder_1_5b_report.md`](capacity/react_coder_1_5b_report.md) /
+[`react_coder_1_5b_evaluation.json`](capacity/react_coder_1_5b_evaluation.json).
+
+| Modelo | Comando correcto | Test | Fallback | Sandbox final exit 0 | Latencia media |
+|---|---:|---:|---:|---:|---:|
+| `qwen2.5:1.5b` | 58/122 (47,5 %) | 13/36 (36,1 %) | 115/122 (94,3 %) | 24/122 (19,7 %) | 104,30 s |
+| `qwen2.5-coder:1.5b` | 56/122 (45,9 %) | 12/36 (33,3 %) | 120/122 (98,4 %) | 27/122 (22,1 %) | 94,61 s |
+
+El alto fallback es el hallazgo principal: la exactitud total describe sobre
+todo el fallback determinista BGE Top-1, no una comparación limpia de la
+capacidad de razonamiento de los dos SLM. En el registro de consola aparecen
+llamadas a herramientas inexistentes (por ejemplo, `ss` o `hostname`),
+argumentos con tipos incompatibles con el esquema y respuestas que no contienen
+un objeto JSON de llamada válido o que concatenan varias llamadas. `smolagents`
+reintenta hasta agotar los pasos; la respuesta final suele no contener el campo
+`Comando:` requerido por el agente y entonces se activa el fallback. El JSON
+guarda la causa final del fallback, pero no siempre la primera excepción de
+parseo; el registro de consola aporta ejemplos del fallo de protocolo.
+
+En la consola, `✓`/`✗` indican exclusivamente acierto/error del comando base
+frente a la etiqueta de referencia; no indican éxito de sandbox. Por ejemplo,
+una línea puede mostrar `✓` junto a `sandbox_exit=1`. Además, el promedio de
+pasos cuenta entradas de `agent.memory.steps` y puede incluir pasos internos o
+de recuperación: no debe interpretarse como promedio de llamadas válidas a
+herramientas ni compararse directamente con `max_steps=3`.
+
+Como contexto, la comparación previa aislada de BGE-M3 + Ollama obtuvo
+67/122 (54,9 %) y 16/36 (44,4 %) en test. No es una comparación estrictamente
+equivalente: aquel benchmark medía selección dentro de un conjunto fijo de
+candidatos, mientras ReAct incluye llamadas a herramientas, formato de
+respuesta y fallback. Los resultados actuales no permiten concluir que el
+modelo Coder sea mejor; Qwen general queda ligeramente por encima en exactitud
+de comando, con una tasa de fallback algo menor, pero ambos modelos muestran
+una falla severa de integración con el protocolo de herramientas.
+
 `evaluate_reranker.py` evalúa a la vez FAISS puro y un Cross-Encoder sobre los
 candidatos iniciales. El JSON generado contiene `baseline_summary` y
 `reranked_summary`; por eso la ejecución MiniLM también proporciona las métricas

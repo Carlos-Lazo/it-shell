@@ -89,12 +89,36 @@ mismo corte antes del cálculo de métricas hasta @10.
   incorrecto. Este resultado mide solo la selección entre los mismos
   candidatos; no evalúa análisis de consulta, ensamblado de argumentos ni
   ejecución funcional.
+- En el benchmark ReAct posterior, `qwen2.5:1.5b` acertó 58/122 (47,5 %) y
+  13/36 en test (36,1 %); `qwen2.5-coder:1.5b` acertó 56/122 (45,9 %) y
+  12/36 en test (33,3 %). Los fallbacks fueron 115/122 (94,3 %) y
+  120/122 (98,4 %), con latencias medias de 104,30 s y 94,61 s.
+  Esas tasas de acierto describen el sistema completo, pero están dominadas
+  por el fallback determinista BGE Top-1; no son una medida aislada del
+  razonamiento del SLM.
+- El log ReAct muestra incompatibilidades repetidas de tool-calling: el modelo
+  invoca herramientas inexistentes, produce argumentos con tipos no admitidos
+  o llamadas JSON malformadas. Se agotan reintentos/pasos, falta la respuesta
+  `Comando:` requerida y se activa el fallback. El `✓`/`✗` de consola indica
+  coincidencia del comando con la etiqueta, no éxito de ejecución; el exit
+  code del sandbox es otra métrica y tampoco demuestra cumplimiento funcional.
+- Para resolverlo se implementó el protocolo v5: retrieval Top-5 en Python,
+  una llamada al endpoint Ollama `/api/chat` con modo JSON, validación estricta
+  de esquema y alias, comando canónico del corpus y fallback Top-1 con causa
+  registrada. Se eliminaron tool-calls libres y reintentos ReAct del flujo de
+  evaluación. El piloto de 12 consultas por modelo y la evaluación completa
+  v5 quedan pendientes.
 - La CLI puede usar Ollama de forma opcional, manteniendo reglas como opción
   predeterminada. Las propuestas se validan y quedan marcadas como no
   ejecutables; esto no equivale a demostrar que cada propuesta sea
   funcionalmente correcta.
 
-El informe completo de la comparación BGE-M3 está en
+Los resultados ReAct y la interpretación están en
+`evaluation/capacity/react_1_5b_report.md`,
+`evaluation/capacity/react_coder_1_5b_report.md` y
+`evaluation/README.md`. La evaluación no ejecuta criterios funcionales
+automatizados: exit code 0 solo indica que el proceso terminó sin error en el
+entorno de prueba. La comparación aislada BGE-M3 está en
 `evaluation/capacity/bge_ollama_comparison.md` y los datos/procedencia en
 `evaluation/capacity/bge_ollama_comparison.json`. La ejecución usó Ollama
 0.40.13 y `qwen2.5:1.5b` con digest
@@ -108,6 +132,12 @@ generarlos.
 - Hay pruebas unitarias para componentes Python y Go. Aún falta una evaluación
   funcional end-to-end que compruebe propuestas completas y sus argumentos
   contra efectos esperados en un entorno aislado.
+- La evaluación ReAct actual no es concluyente para comparar la capacidad de
+  los SLM: el fallback se activa en más del 94 % de las consultas. Corregir la
+  integración/formato de tool-calling y medir por separado llamadas válidas,
+  errores de parseo y respuestas finales aceptadas antes de usarla como
+  comparación de modelos. El protocolo v5 implementa este cambio, pero todavía
+  requiere un piloto y nuevas corridas; los informes v4 son históricos.
 - El corpus y los artefactos binarios están ignorados por Git; el manifiesto
   proporciona checksums, pero falta definir una política de distribución.
 - El benchmark de selección mide si el comando del alias elegido coincide con
@@ -120,21 +150,24 @@ generarlos.
 
 7. MEJORAS PROPUESTAS, EN ORDEN
 
-1. Evaluar el flujo completo de Ollama sobre consultas anotadas: análisis,
-   recuperación, selección, ensamblado de argumentos, abstención y propuesta
-   validada. Mantener el test reservado hasta congelar el protocolo.
-2. Analizar errores de BGE-M3 por consulta, idioma y categoría; separar fallos
+1. Ejecutar el piloto del protocolo v5 para ambos modelos; si se confirma el
+   contrato JSON/alias, correr el benchmark completo y comparar acierto del
+   modelo sin fallback frente al fallback y al total.
+2. Evaluar el flujo sobre consultas anotadas: análisis, recuperación,
+   selección, ensamblado de argumentos, abstención y propuesta validada.
+   Mantener el test reservado hasta congelar el protocolo.
+3. Analizar errores de BGE-M3 por consulta, idioma y categoría; separar fallos
    de retrieval de fallos de selección y priorizar consultas sin candidato
    relevante en Top-15.
-3. Ejecutar validaciones funcionales de propuestas en un sandbox descartable,
+4. Ejecutar validaciones funcionales de propuestas en un sandbox descartable,
    sin permitir ejecución sobre el sistema anfitrión.
-4. Verificar y documentar la procedencia de los textos con los que se generaron
+5. Verificar y documentar la procedencia de los textos con los que se generaron
    los vectores BGE; regenerarlos si no se puede certificar alineación con el
    corpus evaluado.
-5. Mantener FAISS como referencia densa: los resultados históricos de BM25 no
+6. Mantener FAISS como referencia densa: los resultados históricos de BM25 no
    justifican reemplazarlo. Comparar nuevas variantes BM25/híbridas solo con
    corpus, candidatos, consultas y parámetros controlados.
-6. Consolidar suite Python/Go y benchmarks reproducibles en CI; definir una
+7. Consolidar suite Python/Go y benchmarks reproducibles en CI; definir una
    política para distribuir corpus y artefactos ignorados por Git.
 
 8. ARCHIVOS DE REFERENCIA
@@ -145,17 +178,21 @@ generarlos.
 - `evaluation/retrieval_snapshot_v2.json`: identidad y checksums de los artefactos.
 - `evaluation/retrieval_benchmark_v2.json`: resultados del baseline oficial.
 - `evaluation/retrieval_metrics_v2.html`: visualización de resultados.
+- `evaluation/capacity/react_1_5b_report.md` y
+  `evaluation/capacity/react_coder_1_5b_report.md`: resultados ReAct por modelo.
+- `evaluation/README.md`: interpretación, límites y diagnóstico de las corridas.
 
 RESUMEN EJECUTIVO
 
 El motor recibe consultas en lenguaje natural y propone comandos sin ejecutarlos.
 La evaluación oficial de retrieval usa 160 consultas y un snapshot reproducible;
-en paralelo, una evaluación de capacidades con 122 consultas comparó BGE-M3
-compartido más selección por reglas u Ollama. Ollama mejoró la selección
-observada, pero con más latencia. Esa evidencia no cierra la evaluación
-end-to-end: siguen pendientes los argumentos, la validación funcional aislada y
-la procedencia exacta de los textos fuente BGE. Citar cada resultado desde su
-informe correspondiente y no mezclar los dos conjuntos.
+una evaluación de capacidades con 122 consultas favoreció a Ollama en selección
+aislada sobre el mismo conjunto de candidatos. El posterior benchmark ReAct
+completó ambos modelos, pero el fallback de 94–98 % domina sus resultados
+debido a errores de tool-calling; no es una comparación concluyente de modelos.
+Siguen pendientes corregir el protocolo, medir argumentos y validación funcional
+aislada, y verificar la procedencia exacta de los textos fuente BGE. Citar cada
+resultado desde su informe y no mezclar los conjuntos.
 
 ASPECTOS A DESTACAR
 
@@ -168,16 +205,15 @@ ASPECTOS A DESTACAR
   registra modelo, digest y fallbacks.
 - Trazabilidad: `evaluation/retrieval_snapshot_v2.json` registra los artefactos
   y sus hashes para que las métricas se vinculen a un snapshot concreto.
-- Nueva Arquitectura ReAct Planificada: Se definió en `docs/final_refinament.md`
-  el paso a un agente multi-paso con smolagents y sandbox en `bwrap` (Bubblewrap)
-  para verificar la funcionalidad y argumentos de los comandos generados.
+- Arquitectura ReAct: implementada y evaluada con dos modelos sobre 122
+  consultas. El alto índice de fallback por incompatibilidad de tool-calling
+  impide considerar concluyente la comparación; ver los informes y límites.
 
 PRÓXIMOS PASOS
 
-1. Fase 1: Implementar módulo de Sandbox descartable en `semantic_search_engine/sandbox/`
-   usando `bwrap` sin privilegios de root para validar ejecución y efectos en el filesystem.
-2. Fase 2: Integrar el agente ReAct con `smolagents` conectando a Ollama local
-   y soportando comparativamente `qwen2.5:1.5b` y `qwen2.5-coder:1.5b`.
-3. Fase 3: Evaluación funcional comparativa end-to-end (`qwen2.5:1.5b` vs `qwen2.5-coder:1.5b`)
-   sobre las 122 consultas de `evaluation/capacity/plain_source.yaml` en sandbox `bwrap`.
-4. Fase 4: Consolidación final del informe para la presentación/tesis de grado.
+1. Refinar el tool-calling ReAct y su instrumentación; repetir la evaluación si
+   se mantiene este enfoque.
+2. Crear aserciones/fixtures funcionales de aceptación; el sandbox actual solo
+   registra exit code, no cumplimiento semántico.
+3. Consolidar el informe final sin equiparar el benchmark ReAct con la
+   comparación previa de selección BGE-M3 + Ollama.
