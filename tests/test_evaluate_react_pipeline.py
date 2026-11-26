@@ -13,43 +13,80 @@ from evaluation.evaluate_react_pipeline import (
     evaluate_query,
     generate_markdown_report,
     main,
+    proposed_base_command,
 )
 from semantic_search_engine.agent.models import ReactAgentResult
 
 
 class TestEvaluateReactPipeline(unittest.TestCase):
+    def test_proposed_base_command_handles_paths_wrappers_and_invalid_shell(self) -> None:
+        self.assertEqual(proposed_base_command("/usr/bin/mkdir -p a/b"), "mkdir")
+        self.assertEqual(proposed_base_command("sudo -u nobody rm target"), "rm")
+        self.assertEqual(proposed_base_command("env LC_ALL=C grep -i error file"), "grep")
+        self.assertIsNone(proposed_base_command("echo 'unterminated"))
+
     def test_compute_metrics_empty(self) -> None:
         metrics = compute_metrics([])
         self.assertEqual(metrics["queries"], 0)
         self.assertEqual(metrics["accuracy"], 0.0)
+        self.assertEqual(metrics["correct_selections"], 0)
+        self.assertEqual(metrics["structured_response_valid_count"], 0)
+        self.assertEqual(metrics["model_selected_query_count"], 0)
+        self.assertEqual(metrics["sandbox_execution_success_count"], 0)
 
     def test_compute_metrics_calculation(self) -> None:
         records = [
             {
                 "selected_command_correct": True,
-                "sandbox_verified": True,
+                "proposed_command_correct": True,
+                "model_call_count": 1,
+                "structured_response_valid": True,
+                "model_selection_valid": True,
+                "final_command_sandbox_attempted": True,
+                "final_command_sandbox_success": True,
                 "fallback_used": False,
-                "steps_taken": 2,
                 "latency_s": 1.5,
+                "sandbox_execution_latency_s": 0.1,
+                "end_to_end_latency_s": 1.6,
+                "fallback_reason": None,
             },
             {
                 "selected_command_correct": False,
-                "sandbox_verified": False,
+                "proposed_command_correct": False,
+                "model_call_count": 1,
+                "structured_response_valid": False,
+                "model_selection_valid": False,
+                "final_command_sandbox_attempted": True,
+                "final_command_sandbox_success": False,
                 "fallback_used": True,
-                "steps_taken": 1,
                 "latency_s": 0.5,
+                "sandbox_execution_latency_s": 0.5,
+                "end_to_end_latency_s": 1.0,
+                "fallback_reason": "invalid_json",
             },
         ]
         metrics = compute_metrics(records)
         self.assertEqual(metrics["queries"], 2)
         self.assertEqual(metrics["correct_selections"], 1)
         self.assertEqual(metrics["accuracy"], 0.5)
-        self.assertEqual(metrics["sandbox_verified_count"], 1)
-        self.assertEqual(metrics["sandbox_verified_rate"], 0.5)
+        self.assertEqual(metrics["correct_proposals"], 1)
+        self.assertEqual(metrics["proposal_accuracy"], 0.5)
+        self.assertEqual(metrics["model_call_count"], 2)
+        self.assertEqual(metrics["structured_response_valid_count"], 1)
+        self.assertEqual(metrics["structured_response_valid_rate"], 0.5)
+        self.assertEqual(metrics["model_selection_valid_count"], 1)
+        self.assertEqual(metrics["model_selection_accuracy"], 1.0)
+        self.assertEqual(metrics["fallback_correct_count"], 0)
+        self.assertEqual(metrics["fallback_reasons"], {"invalid_json": 1})
+        self.assertEqual(metrics["sandbox_attempt_count"], 2)
+        self.assertEqual(metrics["sandbox_attempt_rate"], 1.0)
+        self.assertEqual(metrics["sandbox_execution_success_count"], 1)
+        self.assertEqual(metrics["sandbox_execution_success_rate"], 0.5)
         self.assertEqual(metrics["fallback_count"], 1)
         self.assertEqual(metrics["fallback_rate"], 0.5)
-        self.assertEqual(metrics["avg_steps"], 1.5)
         self.assertEqual(metrics["avg_latency_s"], 1.0)
+        self.assertEqual(metrics["avg_sandbox_execution_latency_s"], 0.3)
+        self.assertEqual(metrics["avg_end_to_end_latency_s"], 1.3)
 
     def test_evaluate_query_correct_selection(self) -> None:
         mock_agent = MagicMock()
@@ -57,11 +94,12 @@ class TestEvaluateReactPipeline(unittest.TestCase):
             proposed_command="mkdir -p new/dir",
             selected_alias="filesystem:1871",
             explanation="Usa -p para crear directorios padres",
-            steps_taken=2,
-            tools_called=["search_candidates", "test_in_sandbox"],
-            sandbox_verified=True,
-            sandbox_exit_code=0,
+            steps_taken=0,
             fallback_used=False,
+            structured_response_valid=True,
+            model_selection_valid=True,
+            model_call_count=1,
+            candidate_aliases=["filesystem:1871"],
         )
 
         mock_resolver = MagicMock()
@@ -80,11 +118,76 @@ class TestEvaluateReactPipeline(unittest.TestCase):
 
         rec = evaluate_query(query_item, mock_agent, mock_resolver)
         self.assertTrue(rec["selected_command_correct"])
+        self.assertTrue(rec["proposed_command_correct"])
         self.assertEqual(rec["selected_base_command"], "mkdir")
-        self.assertTrue(rec["sandbox_verified"])
+        self.assertTrue(rec["structured_response_valid"])
+        self.assertTrue(rec["model_selection_valid"])
+        self.assertFalse(rec["final_command_sandbox_attempted"])
         self.assertFalse(rec["fallback_used"])
 
+    def test_evaluate_query_runs_final_proposal_and_records_exit_status(self) -> None:
+        mock_agent = MagicMock()
+        mock_agent.run.return_value = ReactAgentResult(
+            proposed_command="mkdir -p a/b",
+            selected_alias="filesystem:1871",
+            explanation="",
+            steps_taken=1,
+        )
+        mock_resolver = MagicMock()
+        mock_doc = MagicMock()
+        mock_doc.command = "mkdir -p"
+        mock_resolver.resolve.return_value = mock_doc
+        sandbox = MagicMock()
+        sandbox.run.return_value = MagicMock(
+            success=True,
+            exit_code=0,
+            timed_out=False,
+            backend="bubblewrap",
+            stdout="",
+            stderr="",
+        )
+
+        record = evaluate_query(
+            {
+                "id": "filesystem.mkdir::1",
+                "query": "create a nested directory",
+                "language": "en",
+                "partition": "development",
+                "category": "filesystem",
+                "relevant_commands": ["mkdir"],
+            },
+            mock_agent,
+            mock_resolver,
+            sandbox=sandbox,
+        )
+
+        sandbox.run.assert_called_once_with("mkdir -p a/b", timeout=2.0)
+        self.assertTrue(record["final_command_sandbox_success"])
+        self.assertEqual(record["final_command_sandbox_backend"], "bubblewrap")
+        self.assertEqual(
+            record["acceptance_criteria_status"],
+            "not_automatically_evaluated",
+        )
+
     def test_generate_markdown_report(self) -> None:
+        metrics = compute_metrics(
+            [
+                {
+                    "selected_command_correct": True,
+                    "proposed_command_correct": True,
+                    "model_call_count": 1,
+                    "structured_response_valid": True,
+                    "model_selection_valid": True,
+                    "final_command_sandbox_attempted": True,
+                    "final_command_sandbox_success": True,
+                    "fallback_used": False,
+                    "fallback_reason": None,
+                    "latency_s": 1.2,
+                    "sandbox_execution_latency_s": 0.1,
+                    "end_to_end_latency_s": 1.3,
+                }
+            ]
+        )
         report_data = {
             "metadata": {
                 "model": "qwen2.5:1.5b",
@@ -93,58 +196,28 @@ class TestEvaluateReactPipeline(unittest.TestCase):
                 "total_queries": 2,
                 "dev_queries": 1,
                 "test_queries": 1,
+                "sandbox_backend": "bubblewrap",
             },
-            "overall_metrics": {
-                "queries": 2,
-                "correct_selections": 2,
-                "accuracy": 1.0,
-                "sandbox_verified_rate": 1.0,
-                "avg_steps": 2.0,
-                "avg_latency_s": 1.2,
-                "fallback_rate": 0.0,
-            },
+            "overall_metrics": metrics,
             "partitions": {
                 "development": {
-                    "metrics": {
-                        "queries": 1,
-                        "accuracy": 1.0,
-                        "sandbox_verified_rate": 1.0,
-                        "avg_steps": 2.0,
-                        "avg_latency_s": 1.2,
-                        "fallback_rate": 0.0,
-                    },
-                    "language_metrics": {
-                        "es": {
-                            "queries": 1,
-                            "accuracy": 1.0,
-                            "sandbox_verified_rate": 1.0,
-                            "avg_latency_s": 1.2,
-                        }
-                    },
+                    "metrics": metrics,
+                    "language_metrics": {"es": metrics},
                 },
                 "test": {
-                    "metrics": {
-                        "queries": 1,
-                        "accuracy": 1.0,
-                        "sandbox_verified_rate": 1.0,
-                        "avg_steps": 2.0,
-                        "avg_latency_s": 1.2,
-                        "fallback_rate": 0.0,
-                    },
-                    "language_metrics": {
-                        "en": {
-                            "queries": 1,
-                            "accuracy": 1.0,
-                            "sandbox_verified_rate": 1.0,
-                            "avg_latency_s": 1.2,
-                        }
-                    },
+                    "metrics": metrics,
+                    "language_metrics": {"en": metrics},
                 },
             },
         }
 
         md = generate_markdown_report(report_data)
-        self.assertIn("# Evaluación de Agente ReAct: qwen2.5:1.5b", md)
+        self.assertIn(
+            "# Evaluación de selección estructurada: qwen2.5:1.5b",
+            md,
+        )
+        self.assertIn("Acierto del modelo, selecciones válidas sin fallback", md)
+        self.assertIn("Respuesta JSON estructuralmente válida", md)
         self.assertIn("100.0%", md)
 
 

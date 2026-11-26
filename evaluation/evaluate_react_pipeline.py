@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Evalúa el agente ReAct con smolagents y verificación en sandbox sobre plain_source.yaml."""
+"""Evalúa la selección estructurada de comandos sobre plain_source.yaml."""
 
 from __future__ import annotations
 
@@ -8,12 +8,15 @@ import hashlib
 import json
 import logging
 import os
+import re
+import shlex
 import time
+from urllib.request import urlopen
 
 # Asegurar carga offline inmediata de embeddings si están cacheados
 os.environ.setdefault("HF_HUB_OFFLINE", "1")
 os.environ.setdefault("TRANSFORMERS_OFFLINE", "1")
-from collections import defaultdict
+from collections import Counter, defaultdict
 from pathlib import Path
 from typing import Any
 
@@ -26,13 +29,17 @@ from evaluation.evaluate_capacity_retrieval import (
     sha256_file,
 )
 from semantic_search_engine.agent.models import ReactAgentResult
-from semantic_search_engine.agent.smol_agent import ReactCommandAgent
+from semantic_search_engine.agent.smol_agent import (
+    PROTOCOL_VERSION,
+    SYSTEM_PROMPT,
+    ReactCommandAgent,
+)
 from semantic_search_engine.pipeline_builder_service.command_resolver import CommandResolver
 from semantic_search_engine.retrieval_service.retriever import (
     FaissRetriever,
     SentenceTransformerEncoder,
 )
-from semantic_search_engine.sandbox.runner import AutoSandbox
+from semantic_search_engine.sandbox.runner import AutoSandbox, SandboxRunner
 
 logger = logging.getLogger(__name__)
 
@@ -73,12 +80,40 @@ class MockReactAgent:
             proposed_command=cmd,
             selected_alias=top_alias,
             explanation=f"Selección simulada: {cmd}",
-            steps_taken=2,
-            tools_called=["search_candidates", "test_in_sandbox"],
-            sandbox_verified=True,
-            sandbox_exit_code=0,
+            steps_taken=0,
             fallback_used=False,
+            structured_response_valid=True,
+            model_selection_valid=True,
         )
+
+
+def ollama_metadata(base_url: str, model_name: str) -> dict[str, Any]:
+    try:
+        with urlopen(f"{base_url.rstrip('/')}/api/version", timeout=3) as response:
+            version_payload = json.load(response)
+        with urlopen(f"{base_url.rstrip('/')}/api/tags", timeout=3) as response:
+            tags_payload = json.load(response)
+    except Exception as error:
+        raise RuntimeError(f"Could not inspect local Ollama at {base_url}: {error}") from error
+
+    model = next(
+        (entry for entry in tags_payload.get("models", []) if entry.get("name") == model_name),
+        None,
+    )
+    if model is None:
+        available = ", ".join(
+            entry.get("name", "<unnamed>")
+            for entry in tags_payload.get("models", [])
+        )
+        raise RuntimeError(
+            f"Model {model_name!r} is not available in Ollama. Available: {available}"
+        )
+    return {
+        "version": version_payload.get("version"),
+        "model": model.get("name"),
+        "digest": model.get("digest"),
+        "size_bytes": model.get("size"),
+    }
 
 
 def compute_metrics(records: list[dict[str, Any]]) -> dict[str, Any]:
@@ -86,40 +121,146 @@ def compute_metrics(records: list[dict[str, Any]]) -> dict[str, Any]:
     if total == 0:
         return {
             "queries": 0,
+            "correct_selections": 0,
             "accuracy": 0.0,
-            "sandbox_verified_rate": 0.0,
+            "correct_proposals": 0,
+            "proposal_accuracy": 0.0,
+            "model_call_count": 0,
+            "structured_response_valid_count": 0,
+            "structured_response_valid_rate": 0.0,
+            "model_selection_valid_count": 0,
+            "model_selection_valid_rate": 0.0,
+            "model_selected_query_count": 0,
+            "model_selected_correct_count": 0,
+            "model_selection_accuracy": 0.0,
+            "fallback_correct_count": 0,
+            "fallback_selection_accuracy": 0.0,
+            "sandbox_attempt_count": 0,
+            "sandbox_attempt_rate": 0.0,
+            "sandbox_execution_success_count": 0,
+            "sandbox_execution_success_rate": 0.0,
+            "fallback_count": 0,
             "fallback_rate": 0.0,
-            "avg_steps": 0.0,
+            "fallback_reasons": {},
             "avg_latency_s": 0.0,
+            "avg_sandbox_execution_latency_s": 0.0,
+            "avg_end_to_end_latency_s": 0.0,
         }
 
     correct_count = sum(1 for r in records if r["selected_command_correct"])
-    verified_count = sum(1 for r in records if r["sandbox_verified"])
+    correct_proposal_count = sum(
+        1 for r in records if r["proposed_command_correct"]
+    )
+    sandbox_attempt_count = sum(
+        1 for r in records if r["final_command_sandbox_attempted"]
+    )
+    sandbox_success_count = sum(
+        1 for r in records if r["final_command_sandbox_success"]
+    )
     fallback_count = sum(1 for r in records if r["fallback_used"])
-    total_steps = sum(r["steps_taken"] for r in records)
+    model_attempts = [r for r in records if r["model_call_count"] > 0]
+    model_selections = [
+        r
+        for r in model_attempts
+        if r["model_selection_valid"] and not r["fallback_used"]
+    ]
+    fallback_records = [r for r in records if r["fallback_used"]]
+    valid_response_count = sum(
+        1 for r in model_attempts if r["structured_response_valid"]
+    )
+    valid_selection_count = sum(
+        1 for r in model_attempts if r["model_selection_valid"]
+    )
+    model_correct_count = sum(
+        1 for r in model_selections if r["selected_command_correct"]
+    )
+    fallback_correct_count = sum(
+        1 for r in fallback_records if r["selected_command_correct"]
+    )
     total_latency = sum(r["latency_s"] for r in records)
+    fallback_reasons = Counter(
+        r["fallback_reason"] or "unspecified"
+        for r in fallback_records
+    )
 
     return {
         "queries": total,
         "correct_selections": correct_count,
         "accuracy": round(correct_count / total, 4),
-        "sandbox_verified_count": verified_count,
-        "sandbox_verified_rate": round(verified_count / total, 4),
+        "correct_proposals": correct_proposal_count,
+        "proposal_accuracy": round(correct_proposal_count / total, 4),
+        "model_call_count": len(model_attempts),
+        "structured_response_valid_count": valid_response_count,
+        "structured_response_valid_rate": round(
+            valid_response_count / len(model_attempts), 4
+        ) if model_attempts else 0.0,
+        "model_selection_valid_count": valid_selection_count,
+        "model_selection_valid_rate": round(
+            valid_selection_count / len(model_attempts), 4
+        ) if model_attempts else 0.0,
+        "model_selected_query_count": len(model_selections),
+        "model_selected_correct_count": model_correct_count,
+        "model_selection_accuracy": round(
+            model_correct_count / len(model_selections), 4
+        ) if model_selections else 0.0,
+        "fallback_correct_count": fallback_correct_count,
+        "fallback_selection_accuracy": round(
+            fallback_correct_count / len(fallback_records), 4
+        ) if fallback_records else 0.0,
+        "sandbox_attempt_count": sandbox_attempt_count,
+        "sandbox_attempt_rate": round(sandbox_attempt_count / total, 4),
+        "sandbox_execution_success_count": sandbox_success_count,
+        "sandbox_execution_success_rate": round(sandbox_success_count / total, 4),
         "fallback_count": fallback_count,
         "fallback_rate": round(fallback_count / total, 4),
-        "avg_steps": round(total_steps / total, 2),
+        "fallback_reasons": dict(sorted(fallback_reasons.items())),
         "avg_latency_s": round(total_latency / total, 2),
+        "avg_sandbox_execution_latency_s": round(
+            sum(record["sandbox_execution_latency_s"] for record in records) / total,
+            2,
+        ),
+        "avg_end_to_end_latency_s": round(
+            sum(record["end_to_end_latency_s"] for record in records) / total,
+            2,
+        ),
     }
+
+
+def proposed_base_command(command: str) -> str | None:
+    try:
+        tokens = shlex.split(command, posix=True)
+    except ValueError:
+        return None
+    while tokens:
+        token = tokens.pop(0)
+        if token == "sudo":
+            while tokens and tokens[0].startswith("-"):
+                option = tokens.pop(0)
+                if option in {"-u", "-g", "-h", "-p", "-C", "-T"} and tokens:
+                    tokens.pop(0)
+            continue
+        if token == "env":
+            while tokens and (
+                tokens[0].startswith("-")
+                or re.match(r"^[A-Za-z_][A-Za-z0-9_]*=", tokens[0])
+            ):
+                tokens.pop(0)
+            continue
+        if re.match(r"^[A-Za-z_][A-Za-z0-9_]*=", token):
+            continue
+        return Path(token).name
+    return None
 
 
 def evaluate_query(
     query_item: dict[str, Any],
     agent: Any,
     command_resolver: Any,
+    sandbox: SandboxRunner | None = None,
 ) -> dict[str, Any]:
     started_at = time.perf_counter()
     res = agent.run(query_item["query"])
-    elapsed_s = time.perf_counter() - started_at
+    agent_elapsed_s = time.perf_counter() - started_at
 
     # Determinar comando base
     base_command = None
@@ -135,6 +276,16 @@ def evaluate_query(
 
     relevant = query_item.get("relevant_commands", [])
     is_correct = bool(base_command and base_command in relevant)
+    proposal_base_command = proposed_base_command(res.proposed_command)
+    proposal_is_correct = bool(
+        proposal_base_command and proposal_base_command in relevant
+    )
+    sandbox_result = None
+    sandbox_started_at = time.perf_counter()
+    if sandbox is not None and res.proposed_command.strip():
+        sandbox_result = sandbox.run(res.proposed_command, timeout=2.0)
+    sandbox_elapsed_s = time.perf_counter() - sandbox_started_at
+    end_to_end_elapsed_s = agent_elapsed_s + sandbox_elapsed_s
 
     return {
         "id": query_item["id"],
@@ -147,13 +298,39 @@ def evaluate_query(
         "selected_alias": res.selected_alias,
         "selected_base_command": base_command,
         "selected_command_correct": is_correct,
+        "proposed_base_command": proposal_base_command,
+        "proposed_command_correct": proposal_is_correct,
         "explanation": res.explanation,
-        "steps_taken": res.steps_taken,
-        "tools_called": res.tools_called,
-        "sandbox_verified": res.sandbox_verified,
-        "sandbox_exit_code": res.sandbox_exit_code,
+        "model_call_count": res.model_call_count,
+        "structured_response_valid": res.structured_response_valid,
+        "model_selection_valid": res.model_selection_valid,
+        "fallback_reason": res.fallback_reason,
+        "candidate_aliases": res.candidate_aliases,
+        "final_command_sandbox_attempted": sandbox_result is not None,
+        "final_command_sandbox_success": bool(
+            sandbox_result and sandbox_result.success
+        ),
+        "final_command_sandbox_exit_code": (
+            sandbox_result.exit_code if sandbox_result else None
+        ),
+        "final_command_sandbox_timed_out": (
+            sandbox_result.timed_out if sandbox_result else False
+        ),
+        "final_command_sandbox_backend": (
+            sandbox_result.backend if sandbox_result else None
+        ),
+        "final_command_sandbox_stdout": (
+            sandbox_result.stdout[:500] if sandbox_result else ""
+        ),
+        "final_command_sandbox_stderr": (
+            sandbox_result.stderr[:500] if sandbox_result else ""
+        ),
+        "acceptance_criteria_status": "not_automatically_evaluated",
         "fallback_used": res.fallback_used,
-        "latency_s": round(elapsed_s, 2),
+        "agent_error": res.error,
+        "latency_s": round(agent_elapsed_s, 2),
+        "sandbox_execution_latency_s": round(sandbox_elapsed_s, 2),
+        "end_to_end_latency_s": round(end_to_end_elapsed_s, 2),
     }
 
 
@@ -164,29 +341,48 @@ def generate_markdown_report(report_data: dict[str, Any]) -> str:
     overall = report_data["overall_metrics"]
 
     lines = [
-        f"# Evaluación de Agente ReAct: {meta['model']}",
+        f"# Evaluación de selección estructurada: {meta['model']}",
         "",
         f"- **Fecha:** {meta['evaluated_at']}",
         f"- **Modelo:** `{meta['model']}` (Ollama)",
         f"- **Total consultas evaluadas:** {meta['total_queries']} ({meta['dev_queries']} dev, {meta['test_queries']} test)",
         f"- **Modo mock:** `{meta['mock_mode']}`",
+        f"- **Sandbox requerido:** `{meta['sandbox_backend']}`",
+        "- **Protocolo:** retrieval en código, una respuesta JSON restringida por consulta y validación del alias contra candidatos recuperados.",
+        "- **Criterios de aceptación:** no evaluados automáticamente; exit code 0 solo indica que el comando terminó sin error.",
         "",
         "## Resumen General",
         "",
         "| Métrica | Global | Development | Test |",
         "|---|---:|---:|---:|",
         f"| Consultas | {overall['queries']} | {dev['queries']} | {test['queries']} |",
-        f"| Acierto de comando | **{overall['accuracy']*100:.1f}%** ({overall['correct_selections']}/{overall['queries']}) | {dev['accuracy']*100:.1f}% | **{test['accuracy']*100:.1f}%** |",
-        f"| Verificación en Sandbox | {overall['sandbox_verified_rate']*100:.1f}% | {dev['sandbox_verified_rate']*100:.1f}% | {test['sandbox_verified_rate']*100:.1f}% |",
-        f"| Pasos promedio ReAct | {overall['avg_steps']} | {dev['avg_steps']} | {test['avg_steps']} |",
+        f"| Acierto de comando total (incluye fallback) | **{overall['accuracy']*100:.1f}%** ({overall['correct_selections']}/{overall['queries']}) | {dev['accuracy']*100:.1f}% | **{test['accuracy']*100:.1f}%** |",
+        f"| Acierto del modelo, selecciones válidas sin fallback | **{overall['model_selection_accuracy']*100:.1f}%** ({overall['model_selected_correct_count']}/{overall['model_selected_query_count']}) | {dev['model_selection_accuracy']*100:.1f}% ({dev['model_selected_correct_count']}/{dev['model_selected_query_count']}) | **{test['model_selection_accuracy']*100:.1f}%** ({test['model_selected_correct_count']}/{test['model_selected_query_count']}) |",
+        f"| Respuesta JSON estructuralmente válida | {overall['structured_response_valid_rate']*100:.1f}% ({overall['structured_response_valid_count']}/{overall['model_call_count']}) | {dev['structured_response_valid_rate']*100:.1f}% | {test['structured_response_valid_rate']*100:.1f}% |",
+        f"| Selección válida dentro de candidatos | {overall['model_selection_valid_rate']*100:.1f}% ({overall['model_selection_valid_count']}/{overall['model_call_count']}) | {dev['model_selection_valid_rate']*100:.1f}% | {test['model_selection_valid_rate']*100:.1f}% |",
+        f"| Acierto del fallback | {overall['fallback_selection_accuracy']*100:.1f}% ({overall['fallback_correct_count']}/{overall['fallback_count']}) | {dev['fallback_selection_accuracy']*100:.1f}% | {test['fallback_selection_accuracy']*100:.1f}% |",
+        f"| Comando final terminó en sandbox (exit 0) | {overall['sandbox_execution_success_rate']*100:.1f}% ({overall['sandbox_execution_success_count']}/{overall['queries']}) | {dev['sandbox_execution_success_rate']*100:.1f}% | {test['sandbox_execution_success_rate']*100:.1f}% |",
+        f"| Fallback | {overall['fallback_rate']*100:.1f}% ({overall['fallback_count']}/{overall['queries']}) | {dev['fallback_rate']*100:.1f}% | {test['fallback_rate']*100:.1f}% |",
         f"| Latencia media por query | {overall['avg_latency_s']}s | {dev['avg_latency_s']}s | {test['avg_latency_s']}s |",
-        f"| Tasa de fallback | {overall['fallback_rate']*100:.1f}% | {dev['fallback_rate']*100:.1f}% | {test['fallback_rate']*100:.1f}% |",
+        f"| Latencia media total (incluye sandbox final) | {overall['avg_end_to_end_latency_s']}s | {dev['avg_end_to_end_latency_s']}s | {test['avg_end_to_end_latency_s']}s |",
+        "",
+        "Los aciertos totales incluyen fallback; la exactitud del modelo se calcula solo cuando su respuesta JSON fue válida y seleccionó un alias de los candidatos. El sandbox final no evalúa los criterios semánticos de la consulta.",
+        "",
+        "### Causas del fallback",
+        "",
+        "| Causa | Consultas |",
+        "|---|---:|",
+    ]
+    for reason, count in overall["fallback_reasons"].items():
+        lines.append(f"| `{reason}` | {count} |")
+
+    lines.extend([
         "",
         "## Desglose por Idioma",
         "",
-        "| Partición / Idioma | Consultas | Acierto | Verif. Sandbox | Latencia Media |",
-        "|---|---:|---:|---:|---:|",
-    ]
+        "| Partición / Idioma | Consultas | Acierto total | Acierto modelo | Fallback | Sandbox exit 0 | Latencia Media |",
+        "|---|---:|---:|---:|---:|---:|---:|",
+    ])
 
     for part_name in ["development", "test"]:
         part = report_data["partitions"][part_name]
@@ -194,11 +390,68 @@ def generate_markdown_report(report_data: dict[str, Any]) -> str:
             if lang in part["language_metrics"]:
                 lm = part["language_metrics"][lang]
                 lines.append(
-                    f"| {part_name} / {lang} | {lm['queries']} | **{lm['accuracy']*100:.1f}%** | {lm['sandbox_verified_rate']*100:.1f}% | {lm['avg_latency_s']}s |"
+                    f"| {part_name} / {lang} | {lm['queries']} | **{lm['accuracy']*100:.1f}%** | {lm['model_selection_accuracy']*100:.1f}% ({lm['model_selected_correct_count']}/{lm['model_selected_query_count']}) | {lm['fallback_rate']*100:.1f}% | {lm['sandbox_execution_success_rate']*100:.1f}% | {lm['avg_latency_s']}s |"
                 )
 
     lines.append("")
     return "\n".join(lines)
+
+
+def checkpoint_fingerprint(
+    *,
+    model: str,
+    ollama: dict[str, Any] | None,
+    sandbox_backend: str,
+    capacities_path: Path,
+    corpus_dir: Path,
+    index_path: Path,
+    aliases_path: Path,
+    partition: str,
+    limit: int | None,
+    model_timeout: float,
+    mock: bool,
+) -> str:
+    corpus_hashes = {
+        path.relative_to(corpus_dir).as_posix(): sha256_file(path)
+        for path in sorted(corpus_dir.glob("*.yaml"))
+    }
+    inputs = {
+        "model": model,
+        "ollama": ollama,
+        "sandbox_backend": sandbox_backend,
+        "capacities_sha256": sha256_file(capacities_path),
+        "corpus_sha256": corpus_hashes,
+        "index_sha256": sha256_file(index_path),
+        "aliases_sha256": sha256_file(aliases_path),
+        "partition": partition,
+        "limit": limit,
+        "mock": mock,
+        "system_prompt_sha256": hashlib.sha256(
+            SYSTEM_PROMPT.encode("utf-8")
+        ).hexdigest(),
+        "candidate_count": 5,
+        "response_format": "json",
+        "max_output_tokens": 128,
+        "sandbox_timeout_seconds": 2.0,
+        "model_timeout_seconds": model_timeout,
+        "protocol_version": PROTOCOL_VERSION,
+    }
+    return hashlib.sha256(
+        json.dumps(inputs, sort_keys=True).encode("utf-8")
+    ).hexdigest()
+
+
+def save_checkpoint(path: Path, fingerprint: str, records: list[dict[str, Any]]) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    temp_path = path.with_name(path.name + ".tmp")
+    temp_path.write_text(
+        json.dumps({
+            "run_fingerprint": fingerprint,
+            "records": records,
+        }, ensure_ascii=False),
+        encoding="utf-8",
+    )
+    temp_path.replace(path)
 
 
 def main() -> None:
@@ -210,27 +463,88 @@ def main() -> None:
     parser.add_argument("--output", type=Path, default=DEFAULT_OUTPUT)
     parser.add_argument("--markdown-output", type=Path, default=DEFAULT_MD_OUTPUT)
     parser.add_argument("--model", default="qwen2.5:1.5b", help="Modelo para ReAct (ej. qwen2.5:1.5b o qwen2.5-coder:1.5b)")
+    parser.add_argument("--ollama-url", default="http://localhost:11434")
+    parser.add_argument("--model-timeout", type=float, default=120.0)
     parser.add_argument("--partition", choices=("all", "development", "test"), default="all")
     parser.add_argument("--limit", type=int, default=None, help="Límite máximo de consultas a evaluar")
     parser.add_argument("--mock", action="store_true", help="Usa MockReactAgent para pruebas sin daemon")
+    parser.add_argument("--checkpoint", type=Path, help="Ruta del checkpoint reanudable")
     args = parser.parse_args()
+    if args.model_timeout <= 0:
+        parser.error("--model-timeout must be positive")
 
+    if args.limit is not None and args.limit <= 0:
+        parser.error("--limit must be positive when provided")
     aliases = np.load(args.aliases, allow_pickle=False).astype(str)
+    index = faiss.read_index(str(args.index))
+    if (
+        index.d != 1024
+        or index.ntotal != len(aliases)
+        or len(set(aliases)) != len(aliases)
+    ):
+        raise ValueError(
+            "Expected an aligned BGE-M3 1024-d FAISS index and unique aliases"
+        )
     queries = load_capacity_queries(args.capacities, args.corpus, set(aliases))
+    if len(queries) != 122:
+        raise ValueError(f"Expected 122 reviewed capacity queries, got {len(queries)}")
 
     if args.partition != "all":
         queries = [q for q in queries if q["partition"] == args.partition]
 
     if args.limit and args.limit > 0:
         queries = queries[:args.limit]
+    elif args.partition == "all":
+        development_count = sum(q["partition"] == "development" for q in queries)
+        test_count = sum(q["partition"] == "test" for q in queries)
+        if (development_count, test_count) != (86, 36):
+            raise ValueError(
+                "Expected fixed capacity split of 86 development and 36 test"
+            )
+
+    ollama_info = None if args.mock else ollama_metadata(args.ollama_url, args.model)
+    sandbox = None if args.mock else AutoSandbox(force_backend="bubblewrap")
+    sandbox_backend = sandbox.backend_name if sandbox else "not_used_mock"
+    fingerprint = checkpoint_fingerprint(
+        model=args.model,
+        ollama=ollama_info,
+        sandbox_backend=sandbox_backend,
+        capacities_path=args.capacities,
+        corpus_dir=args.corpus,
+        index_path=args.index,
+        aliases_path=args.aliases,
+        partition=args.partition,
+        limit=args.limit,
+        model_timeout=args.model_timeout,
+        mock=args.mock,
+    )
+    checkpoint_path = args.checkpoint or args.output.with_suffix(
+        args.output.suffix + ".partial.json"
+    )
+    records: list[dict[str, Any]] = []
+    if checkpoint_path.exists():
+        checkpoint = json.loads(checkpoint_path.read_text(encoding="utf-8"))
+        if checkpoint.get("run_fingerprint") != fingerprint:
+            raise ValueError(
+                f"Checkpoint inputs do not match this run: {checkpoint_path}. "
+                "Move it aside before starting a new evaluation."
+            )
+        records = checkpoint.get("records", [])
+        completed_ids = [record["id"] for record in records]
+        if len(set(completed_ids)) != len(completed_ids):
+            raise ValueError(f"Checkpoint contains duplicate query records: {checkpoint_path}")
 
     print(f"[Evaluator] Iniciando evaluación ReAct con modelo: {args.model}")
-    print(f"[Evaluator] Total de consultas a procesar: {len(queries)} (partición: {args.partition})")
+    print(
+        f"[Evaluator] Total de consultas: {len(queries)} "
+        f"(partición: {args.partition}); ya completadas: {len(records)}"
+    )
+    if sandbox:
+        print(f"[Evaluator] Backend sandbox obligatorio: {sandbox_backend}")
 
     encoder = SentenceTransformerEncoder(BGE_MODEL)
     retriever = FaissRetriever(args.index, args.aliases, encoder)
     resolver = CommandResolver(args.corpus)
-    sandbox = AutoSandbox()
 
     if args.mock:
         agent = MockReactAgent(retriever, resolver, model_id=args.model)
@@ -240,14 +554,45 @@ def main() -> None:
             command_resolver=resolver,
             sandbox=sandbox,
             model_id=args.model,
+            api_base=f"{args.ollama_url.rstrip('/')}/v1",
+            timeout=args.model_timeout,
         )
 
-    records: list[dict[str, Any]] = []
+    processed_ids = {record["id"] for record in records}
     for idx, q in enumerate(queries, start=1):
-        rec = evaluate_query(q, agent, resolver)
+        if q["id"] in processed_ids:
+            continue
+        rec = evaluate_query(q, agent, resolver, sandbox=sandbox)
         records.append(rec)
+        processed_ids.add(q["id"])
+        save_checkpoint(checkpoint_path, fingerprint, records)
         status_sym = "✓" if rec["selected_command_correct"] else "✗"
-        print(f"[{idx}/{len(queries)}] {status_sym} ({rec['language']}/{rec['partition']}) {rec['query'][:40]}... -> {rec['selected_base_command']} ({rec['latency_s']}s)")
+        sandbox_status = (
+            f"sandbox_exit={rec['final_command_sandbox_exit_code']}"
+            if rec["final_command_sandbox_attempted"]
+            else "sandbox_not_run"
+        )
+        selection_source = (
+            f"fallback:{rec['fallback_reason']}"
+            if rec["fallback_used"]
+            else "model"
+        )
+        response_status = (
+            "valid"
+            if rec["structured_response_valid"]
+            else "invalid"
+            if rec["model_call_count"]
+            else "not_attempted"
+        )
+        print(
+            f"[{idx}/{len(queries)}] {status_sym} "
+            f"({rec['language']}/{rec['partition']}) "
+            f"{rec['query'][:40]}... -> {rec['selected_base_command']} "
+            f"(command={'correct' if rec['selected_command_correct'] else 'incorrect'}, "
+            f"source={selection_source}, json={response_status}, "
+            f"{rec['latency_s']}s, {sandbox_status})",
+            flush=True,
+        )
 
     dev_records = [r for r in records if r["partition"] == "development"]
     test_records = [r for r in records if r["partition"] == "test"]
@@ -265,8 +610,8 @@ def main() -> None:
         }
 
     report = {
-        "schema_version": 1,
-        "kind": "react_pipeline_evaluation",
+        "schema_version": 2,
+        "kind": "structured_command_selection_evaluation",
         "metadata": {
             "model": args.model,
             "mock_mode": args.mock,
@@ -274,6 +619,27 @@ def main() -> None:
             "total_queries": len(records),
             "dev_queries": len(dev_records),
             "test_queries": len(test_records),
+            "partition_requested": args.partition,
+            "ollama": ollama_info,
+            "sandbox_backend": sandbox_backend,
+            "sandbox_timeout_seconds": 2.0,
+            "model_timeout_seconds": args.model_timeout,
+            "selection_mode": "single_turn_structured_json",
+            "candidate_count": 5,
+            "protocol_version": PROTOCOL_VERSION,
+            "acceptance_criteria_status": (
+                "not_automatically_evaluated; sandbox success only means exit code 0"
+            ),
+            "provenance": {
+                "capacities_sha256": sha256_file(args.capacities),
+                "index_sha256": sha256_file(args.index),
+                "aliases_sha256": sha256_file(args.aliases),
+                "corpus_sha256": {
+                    path.relative_to(args.corpus).as_posix(): sha256_file(path)
+                    for path in sorted(args.corpus.glob("*.yaml"))
+                },
+                "embedding_model": BGE_MODEL,
+            },
         },
         "overall_metrics": compute_metrics(records),
         "partitions": {
@@ -283,11 +649,20 @@ def main() -> None:
     }
 
     args.output.parent.mkdir(parents=True, exist_ok=True)
-    args.output.write_text(json.dumps(report, ensure_ascii=False, indent=2), encoding="utf-8")
+    output_temp = args.output.with_name(args.output.name + ".tmp")
+    output_temp.write_text(
+        json.dumps(report, ensure_ascii=False, indent=2),
+        encoding="utf-8",
+    )
+    output_temp.replace(args.output)
     print(f"\n[Evaluator] Reporte JSON guardado en: {args.output}")
 
     md_report = generate_markdown_report(report)
-    args.markdown_output.write_text(md_report, encoding="utf-8")
+    args.markdown_output.parent.mkdir(parents=True, exist_ok=True)
+    markdown_temp = args.markdown_output.with_name(args.markdown_output.name + ".tmp")
+    markdown_temp.write_text(md_report, encoding="utf-8")
+    markdown_temp.replace(args.markdown_output)
+    checkpoint_path.unlink(missing_ok=True)
     print(f"[Evaluator] Reporte Markdown guardado en: {args.markdown_output}")
 
 
