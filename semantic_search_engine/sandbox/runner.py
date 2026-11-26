@@ -94,9 +94,9 @@ def _setup_fixture(workspace: Path, fixture: SandboxFixture | None) -> None:
 
 
 class IsolatedTempDirSandbox:
-    """Sandbox basado en directorios temporales descartables con entorno restringido.
+    """Directorio temporal para pruebas; no constituye una frontera de seguridad del sistema operativo.
 
-    Apto para cualquier entorno Linux, incluidos containers y CI sin privilegios de namespace.
+    Usar Bubblewrap para ejecutar propuestas generadas por el modelo.
     """
 
     def __init__(self, base_dir: Path | None = None):
@@ -188,20 +188,26 @@ class BubblewrapSandbox:
 
         try:
             # Prueba mínima de namespace (tarda ~10ms)
+            probe_args = [
+                bwrap_path,
+                "--ro-bind", "/usr", "/usr",
+                "--ro-bind", "/bin", "/bin",
+                "--ro-bind", "/lib", "/lib",
+            ]
+            for opt_path in ("/lib64",):
+                if Path(opt_path).exists():
+                    probe_args.extend(["--ro-bind", opt_path, opt_path])
+            probe_args.extend([
+                "--proc", "/proc",
+                "--dev", "/dev",
+                "--tmpfs", "/tmp",
+                "--chdir", "/tmp",
+                "--unshare-net",
+                "--unshare-all",
+                "/usr/bin/true",
+            ])
             probe = subprocess.run(
-                [
-                    bwrap_path,
-                    "--ro-bind", "/usr", "/usr",
-                    "--ro-bind", "/bin", "/bin",
-                    "--ro-bind", "/lib", "/lib",
-                    "--proc", "/proc",
-                    "--dev", "/dev",
-                    "--tmpfs", "/tmp",
-                    "--chdir", "/tmp",
-                    "--unshare-net",
-                    "--unshare-all",
-                    "true",
-                ],
+                probe_args,
                 capture_output=True,
                 timeout=1.0,
             )
@@ -303,19 +309,21 @@ class BubblewrapSandbox:
 
 
 class AutoSandbox:
-    """Sandbox híbrido inteligente: usa Bubblewrap si el kernel lo soporta, o IsolatedTempDirSandbox."""
+    """Usa Bubblewrap por defecto y falla cerrado si el aislamiento no está disponible."""
 
     def __init__(self, force_backend: str | None = None, base_dir: Path | None = None):
         self.base_dir = base_dir
-        if force_backend == "bubblewrap":
+        if force_backend in (None, "bubblewrap"):
+            if not BubblewrapSandbox.is_available():
+                raise RuntimeError(
+                    "Bubblewrap was requested but is unavailable or cannot "
+                    "create the required namespaces."
+                )
             self._runner: SandboxRunner = BubblewrapSandbox(base_dir=base_dir)
         elif force_backend == "isolated_tempdir":
             self._runner = IsolatedTempDirSandbox(base_dir=base_dir)
         else:
-            if BubblewrapSandbox.is_available():
-                self._runner = BubblewrapSandbox(base_dir=base_dir)
-            else:
-                self._runner = IsolatedTempDirSandbox(base_dir=base_dir)
+            raise ValueError(f"Unknown sandbox backend: {force_backend}")
 
     @property
     def backend_name(self) -> str:

@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import unittest
 from pathlib import Path
+from unittest.mock import patch
 
 from semantic_search_engine.sandbox.models import (
     SandboxExecutionResult,
@@ -78,11 +79,18 @@ class TestIsolatedTempDirSandbox(unittest.TestCase):
 
 class TestAutoSandbox(unittest.TestCase):
     def test_auto_selection_and_execution(self) -> None:
+        if not BubblewrapSandbox.is_available():
+            self.skipTest("Bubblewrap namespaces are unavailable in this environment")
         sandbox = AutoSandbox()
-        self.assertIn(sandbox.backend_name, ["bubblewrap", "isolated_tempdir"])
+        self.assertEqual(sandbox.backend_name, "bubblewrap")
         res = sandbox.run("echo 'auto backend works'")
         self.assertTrue(res.success)
         self.assertIn("auto backend works", res.stdout)
+
+    def test_default_backend_fails_closed_without_bubblewrap(self) -> None:
+        with patch.object(BubblewrapSandbox, "is_available", return_value=False):
+            with self.assertRaisesRegex(RuntimeError, "Bubblewrap"):
+                AutoSandbox()
 
     def test_forced_tempdir_backend(self) -> None:
         sandbox = AutoSandbox(force_backend="isolated_tempdir")
@@ -90,6 +98,16 @@ class TestAutoSandbox(unittest.TestCase):
         res = sandbox.run("mkdir test_dir")
         self.assertTrue(res.success)
         self.assertEqual(res.created_directories, ["test_dir"])
+
+    def test_bubblewrap_backend_when_available(self) -> None:
+        if not BubblewrapSandbox.is_available():
+            self.skipTest("Bubblewrap namespaces are unavailable in this environment")
+        sandbox = AutoSandbox(force_backend="bubblewrap")
+        self.assertEqual(sandbox.backend_name, "bubblewrap")
+        res = sandbox.run("mkdir -p a/b && touch a/b/check.txt")
+        self.assertTrue(res.success)
+        self.assertEqual(res.backend, "bubblewrap")
+        self.assertEqual(res.created_files, ["a/b/check.txt"])
 
     def test_to_summary_dict(self) -> None:
         sandbox = AutoSandbox(force_backend="isolated_tempdir")

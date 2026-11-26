@@ -7,7 +7,10 @@ from typing import Any
 
 from smolagents import Tool
 
-from semantic_search_engine.sandbox.models import SandboxFixture
+from semantic_search_engine.sandbox.models import (
+    SandboxExecutionResult,
+    SandboxFixture,
+)
 from semantic_search_engine.sandbox.runner import AutoSandbox, SandboxRunner
 
 
@@ -122,8 +125,14 @@ class TestInSandboxTool(Tool):
     def __init__(self, sandbox: SandboxRunner | None = None):
         super().__init__()
         self.sandbox = sandbox or AutoSandbox()
+        self.last_execution: SandboxExecutionResult | None = None
+        self.last_error: str | None = None
+        self.last_attempted = False
 
     def forward(self, command: str, fixture_type: str = "default") -> str:
+        self.last_execution = None
+        self.last_error = None
+        self.last_attempted = True
         clean_cmd = command.strip().strip("'\"")
         fixture = None
 
@@ -145,7 +154,9 @@ class TestInSandboxTool(Tool):
         try:
             res = self.sandbox.run(clean_cmd, fixture=fixture, timeout=2.0)
         except Exception as exc:
+            self.last_error = str(exc)
             return f"Error al ejecutar en sandbox: {exc}"
+        self.last_execution = res
 
         status_str = "ÉXITO (Exit code: 0)" if res.success else f"FALLÓ (Exit code: {res.exit_code})"
         if res.timed_out:

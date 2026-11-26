@@ -18,17 +18,24 @@ class AgentStepLog:
 
 @dataclass(frozen=True)
 class ReactAgentResult:
-    """Resultado final estructurado generado por el agente ReAct."""
+    """Validated model selection or explicitly identified retrieval fallback."""
     proposed_command: str
     selected_alias: str | None
     explanation: str
     steps_taken: int
     tools_called: list[str] = field(default_factory=list)
+    sandbox_attempted: bool = False
     sandbox_verified: bool = False
     sandbox_exit_code: int | None = None
+    sandbox_backend: str | None = None
     fallback_used: bool = False
     error: str | None = None
     step_logs: list[AgentStepLog] = field(default_factory=list)
+    structured_response_valid: bool = False
+    model_selection_valid: bool = False
+    fallback_reason: str | None = None
+    model_call_count: int = 0
+    candidate_aliases: list[str] = field(default_factory=list)
 
     def to_dict(self) -> dict[str, Any]:
         return {
@@ -37,8 +44,15 @@ class ReactAgentResult:
             "explanation": self.explanation,
             "steps_taken": self.steps_taken,
             "tools_called": self.tools_called,
+            "sandbox_attempted": self.sandbox_attempted,
             "sandbox_verified": self.sandbox_verified,
             "sandbox_exit_code": self.sandbox_exit_code,
+            "sandbox_backend": self.sandbox_backend,
             "fallback_used": self.fallback_used,
             "error": self.error,
+            "structured_response_valid": self.structured_response_valid,
+            "model_selection_valid": self.model_selection_valid,
+            "fallback_reason": self.fallback_reason,
+            "model_call_count": self.model_call_count,
+            "candidate_aliases": self.candidate_aliases,
         }

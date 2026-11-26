@@ -1,41 +1,29 @@
-"""Agente ReAct para IT-Shell basado en smolagents y modelos locales Ollama."""
+"""Single-turn, structured command selection with a local Ollama model."""
 
 from __future__ import annotations
 
+import json
 import logging
-import re
 from typing import Any
+from urllib.request import Request, urlopen
 
-from smolagents import OpenAIServerModel, ToolCallingAgent
-
-from semantic_search_engine.agent.models import AgentStepLog, ReactAgentResult
-from semantic_search_engine.agent.tools import (
-    InspectCommandSyntaxTool,
-    SearchCandidatesTool,
-    TestInSandboxTool,
-)
-from semantic_search_engine.sandbox.runner import AutoSandbox, SandboxRunner
+from semantic_search_engine.agent.models import ReactAgentResult
+from semantic_search_engine.sandbox.runner import SandboxRunner
 
 logger = logging.getLogger(__name__)
 
-SYSTEM_PROMPT = """Eres el motor de asistencia de terminal de IT-Shell.
-Tu tarea es analizar la necesidad del usuario en lenguaje natural y proponer el comando CLI más preciso, seguro y eficiente.
-
-Sigue esta metodología paso a paso (ReAct):
-1. [Búsqueda]: Usa 'search_candidates' con la consulta del usuario para encontrar los comandos relevantes en el índice vectorial.
-2. [Inspección]: Si requieres consultar banderas o ejemplos documentados de un candidato, usa 'inspect_command_syntax'.
-3. [Verificación]: Si tienes dudas sobre los argumentos o la sintaxis, valida el comando con 'test_in_sandbox' para confirmar que termina con éxito (exit code 0).
-4. [Respuesta Final]: Proporciona tu respuesta final indicando el comando propuesto y una breve justificación en español.
-
-Formato requerido para tu respuesta final:
-Comando: <comando propuesto>
-Alias: <alias del comando si lo identificaste, o 'desconocido'>
-Explicación: <breve explicación en español de qué hace y qué banderas utiliza>
-"""
+PROTOCOL_VERSION = 5
+CANDIDATE_COUNT = 5
+SYSTEM_PROMPT = """You select the best CLI command for a user request from a closed list.
+Do not invent tools, commands, aliases, arguments, or candidates. Select exactly one
+candidate alias, or null if none is suitable. Return only a JSON object with exactly
+these keys: "selected_alias" (string alias from the candidates or null) and
+"explanation" (short string). The application validates the alias and obtains the
+canonical command from its corpus; do not generate a command."""
 
 
 class ReactCommandAgent:
-    """Orquestador ReAct que combina smolagents con herramientas de recuperación y sandbox."""
+    """Uses code-owned retrieval and validates one structured Ollama selection."""
 
     def __init__(
         self,
@@ -45,134 +33,172 @@ class ReactCommandAgent:
         model_id: str = "qwen2.5:1.5b",
         api_base: str = "http://localhost:11434/v1",
         api_key: str = "ollama",
-        max_steps: int = 3,
         timeout: float = 30.0,
     ):
         self.retriever = retriever
         self.command_resolver = command_resolver
-        self.sandbox = sandbox or AutoSandbox()
+        self.sandbox = sandbox
         self.model_id = model_id
-        self.api_base = api_base
-        self.api_key = api_key
-        self.max_steps = max(1, min(max_steps, 5))
+        self.api_base = api_base.removesuffix("/v1").rstrip("/")
         self.timeout = timeout
 
-        self.search_tool = SearchCandidatesTool(self.retriever, self.command_resolver)
-        self.inspect_tool = InspectCommandSyntaxTool(self.command_resolver)
-        self.sandbox_tool = TestInSandboxTool(self.sandbox)
-        self.tools = [self.search_tool, self.inspect_tool, self.sandbox_tool]
-
-    def _create_agent(self) -> ToolCallingAgent:
-        """Instancia el ToolCallingAgent de smolagents con el modelo local."""
-        model = OpenAIServerModel(
-            model_id=self.model_id,
-            api_base=self.api_base,
-            api_key=self.api_key,
+    def _request_selection(
+        self,
+        query: str,
+        candidates: list[dict[str, Any]],
+    ) -> str:
+        user_content = json.dumps(
+            {"query": query, "candidates": candidates},
+            ensure_ascii=False,
         )
-        return ToolCallingAgent(
-            tools=self.tools,
-            model=model,
-            instructions=SYSTEM_PROMPT,
-            max_steps=self.max_steps,
+        request = Request(
+            f"{self.api_base}/api/chat",
+            data=json.dumps(
+                {
+                    "model": self.model_id,
+                    "messages": [
+                        {"role": "system", "content": SYSTEM_PROMPT},
+                        {"role": "user", "content": user_content},
+                    ],
+                    "format": "json",
+                    "stream": False,
+                    "options": {"temperature": 0, "num_predict": 128},
+                }
+            ).encode("utf-8"),
+            headers={"Content-Type": "application/json"},
+            method="POST",
         )
+        with urlopen(request, timeout=self.timeout) as response:
+            payload = json.load(response)
+        content = payload.get("message", {}).get("content")
+        if not isinstance(content, str):
+            raise ValueError("Ollama response did not contain message.content text")
+        return content
 
     def run(self, query: str) -> ReactAgentResult:
-        """Ejecuta el ciclo ReAct sobre la consulta del usuario con fallback garantizado."""
         try:
-            agent = self._create_agent()
-            raw_response = agent.run(query)
-            return self._parse_agent_output(raw_response, agent)
+            hits = self.retriever.retrieve(query, top_k=CANDIDATE_COUNT)
         except Exception as exc:
-            logger.warning(
-                "Ejecución de ReactCommandAgent falló (%s); recurriendo a fallback determinista.",
-                exc,
-            )
-            return self._deterministic_fallback(query, error=str(exc))
+            logger.warning("Candidate retrieval failed: %s", exc)
+            return self._fallback([], "retrieval_failed", str(exc))
 
-    def _parse_agent_output(
-        self,
-        raw_response: Any,
-        agent: ToolCallingAgent,
-    ) -> ReactAgentResult:
-        """Extrae el comando, alias y explicación a partir de la salida del agente."""
-        text = str(raw_response).strip()
-
-        # Extraer comando propuesto mediante regex
-        cmd_match = re.search(r"Comando:\s*(`?)([^`\n]+)\1", text, re.IGNORECASE)
-        proposed_cmd = cmd_match.group(2).strip() if cmd_match else text.split("\n")[0].strip()
-
-        # Extraer alias si fue reportado
-        alias_match = re.search(r"Alias:\s*([a-zA-Z0-9_\-]+:[0-9]+)", text, re.IGNORECASE)
-        selected_alias = alias_match.group(1).strip() if alias_match else None
-
-        # Extraer explicación
-        exp_match = re.search(r"Explicaci[oó]n:\s*(.+)", text, re.IGNORECASE | re.DOTALL)
-        explanation = exp_match.group(1).strip() if exp_match else "Propuesta generada mediante agente ReAct."
-
-        # Identificar qué herramientas fueron llamadas
-        tools_called: list[str] = []
-        step_logs: list[AgentStepLog] = []
-        steps_count = 0
-        sandbox_verified = False
-        sandbox_exit_code = None
-
-        if hasattr(agent, "step_logs") and agent.step_logs:
-            steps_count = len(agent.step_logs)
-            for idx, step in enumerate(agent.step_logs, start=1):
-                tool_name = getattr(step, "tool_calls", None)
-                if tool_name:
-                    for tc in tool_name:
-                        t_name = getattr(tc, "name", str(tc))
-                        tools_called.append(t_name)
-                        if t_name == "test_in_sandbox":
-                            sandbox_verified = True
-                step_logs.append(
-                    AgentStepLog(
-                        step_number=idx,
-                        thought=getattr(step, "thought", None),
-                        tool_name=", ".join(tools_called) if tools_called else None,
-                        tool_input=None,
-                        observation=getattr(step, "observations", None),
-                    )
+        candidates: list[dict[str, Any]] = []
+        documents: dict[str, Any] = {}
+        try:
+            for alias, score in hits:
+                alias = str(alias)
+                doc = self.command_resolver.resolve(alias)
+                documents[alias] = doc
+                candidates.append(
+                    {
+                        "alias": alias,
+                        "command": getattr(doc, "command", alias),
+                        "intent": getattr(doc, "intent", ""),
+                        "score": round(float(score), 4),
+                    }
                 )
+        except Exception as exc:
+            logger.warning("Candidate resolution failed: %s", exc)
+            return self._fallback(candidates, "candidate_resolution_failed", str(exc))
 
+        if not candidates:
+            return self._fallback([], "no_candidates", None)
+
+        try:
+            content = self._request_selection(query, candidates)
+        except Exception as exc:
+            logger.warning("Ollama selection request failed: %s", exc)
+            return self._fallback(
+                candidates,
+                "ollama_request_failed",
+                str(exc),
+                model_call=True,
+            )
+
+        try:
+            selection = json.loads(content)
+        except json.JSONDecodeError as exc:
+            return self._fallback(candidates, "invalid_json", str(exc), model_call=True)
+
+        if (
+            not isinstance(selection, dict)
+            or set(selection) != {"selected_alias", "explanation"}
+            or not (
+                selection["selected_alias"] is None
+                or isinstance(selection["selected_alias"], str)
+            )
+            or not isinstance(selection["explanation"], str)
+            or not selection["explanation"].strip()
+        ):
+            return self._fallback(
+                candidates,
+                "invalid_response_schema",
+                "Expected only selected_alias (string or null) and explanation (string)",
+                model_call=True,
+                response_valid=False,
+            )
+
+        selected_alias = selection["selected_alias"]
+        if selected_alias is None:
+            return self._fallback(
+                candidates,
+                "model_abstained",
+                "The model returned no selected candidate",
+                model_call=True,
+                response_valid=True,
+            )
+        if selected_alias not in documents:
+            return self._fallback(
+                candidates,
+                "alias_not_in_candidates",
+                f"Selected alias was not among the retrieved candidates: {selected_alias}",
+                model_call=True,
+                response_valid=True,
+            )
+
+        doc = documents[selected_alias]
+        command = str(getattr(doc, "command", selected_alias))
         return ReactAgentResult(
-            proposed_command=proposed_cmd,
+            proposed_command=command,
             selected_alias=selected_alias,
-            explanation=explanation,
-            steps_taken=steps_count,
-            tools_called=tools_called,
-            sandbox_verified=sandbox_verified,
-            sandbox_exit_code=sandbox_exit_code,
+            explanation=selection["explanation"].strip(),
+            steps_taken=0,
             fallback_used=False,
-            step_logs=step_logs,
+            structured_response_valid=True,
+            model_selection_valid=True,
+            model_call_count=1,
+            candidate_aliases=list(documents),
         )
 
-    def _deterministic_fallback(self, query: str, error: str) -> ReactAgentResult:
-        """Línea base determinista inmediata ante desconexión o fallo del modelo."""
-        try:
-            hits = self.retriever.retrieve(query, top_k=1)
-            if hits:
-                top_alias, _ = hits[0]
-                doc = self.command_resolver.resolve(top_alias)
-                cmd = getattr(doc, "command", top_alias)
-                intent = getattr(doc, "intent", "Comando seleccionado por coincidencia de embedding.")
-                return ReactAgentResult(
-                    proposed_command=cmd,
-                    selected_alias=str(top_alias),
-                    explanation=f"Selección por fallback determinista: {intent}",
-                    steps_taken=0,
-                    fallback_used=True,
-                    error=error,
-                )
-        except Exception:
-            pass
-
+    def _fallback(
+        self,
+        candidates: list[dict[str, Any]],
+        reason: str,
+        error: str | None,
+        *,
+        model_call: bool = False,
+        response_valid: bool = False,
+        selection_valid: bool = False,
+    ) -> ReactAgentResult:
+        if candidates:
+            alias = candidates[0]["alias"]
+            command = str(candidates[0]["command"])
+            intent = str(candidates[0]["intent"])
+            explanation = f"Selección por fallback determinista: {intent}"
+        else:
+            alias = None
+            command = ""
+            explanation = "No fue posible seleccionar un comando."
         return ReactAgentResult(
-            proposed_command="",
-            selected_alias=None,
-            explanation="No fue posible generar una propuesta segura.",
+            proposed_command=command,
+            selected_alias=alias,
+            explanation=explanation,
             steps_taken=0,
             fallback_used=True,
             error=error,
+            structured_response_valid=response_valid,
+            model_selection_valid=selection_valid,
+            fallback_reason=reason,
+            model_call_count=int(model_call),
+            candidate_aliases=[candidate["alias"] for candidate in candidates],
         )

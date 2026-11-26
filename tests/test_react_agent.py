@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import unittest
-from unittest.mock import MagicMock, patch
+from unittest.mock import MagicMock
 
 from semantic_search_engine.agent.models import ReactAgentResult
 from semantic_search_engine.agent.service import AgentService
@@ -79,6 +79,8 @@ class TestAgentTools(unittest.TestCase):
 
         self.assertIn("ÉXITO (Exit code: 0)", out)
         self.assertIn("Directorios creados: a, a/b", out)
+        self.assertTrue(tool.last_attempted)
+        self.assertEqual(tool.last_execution, self.mock_sandbox.run.return_value)
 
 
 class TestReactCommandAgent(unittest.TestCase):
@@ -87,23 +89,148 @@ class TestReactCommandAgent(unittest.TestCase):
         self.mock_resolver = MagicMock()
         self.mock_sandbox = MagicMock()
 
-    def test_deterministic_fallback_when_offline(self) -> None:
-        self.mock_retriever.retrieve.return_value = [("filesystem:1871", 0.88)]
-        self.mock_resolver.resolve.return_value = DummyDoc("mkdir -p a/b", "Crear árbol", "mkdir -p a/b")
-
+    def test_structured_response_selects_only_retrieved_alias(self) -> None:
+        self.mock_retriever.retrieve.return_value = [
+            ("filesystem:1871", 0.88),
+            ("filesystem:1868", 0.72),
+        ]
+        self.mock_resolver.resolve.side_effect = {
+            "filesystem:1871": DummyDoc(
+                "mkdir [OPCIONES] DIRECTORIO",
+                "Crear directorios padre",
+                "mkdir -p a/b",
+            ),
+            "filesystem:1868": DummyDoc(
+                "mkdir DIRECTORIO",
+                "Crear directorios",
+                "mkdir dir",
+            ),
+        }.__getitem__
         agent = ReactCommandAgent(
             retriever=self.mock_retriever,
             command_resolver=self.mock_resolver,
             sandbox=self.mock_sandbox,
-            api_base="http://127.0.0.1:9999/v1",  # Puerto inválido para forzar error
+        )
+        agent._request_selection = MagicMock(
+            return_value=(
+                '{"selected_alias":"filesystem:1871",'
+                '"explanation":"Crea los directorios padres."}'
+            )
         )
 
-        # Cuando no hay conexión a Ollama, debe recurrir inmediatamente al fallback determinista
-        res = agent.run("crear carpetas aunque no existan")
-        self.assertTrue(res.fallback_used)
-        self.assertEqual(res.selected_alias, "filesystem:1871")
-        self.assertEqual(res.proposed_command, "mkdir -p a/b")
-        self.assertIn("fallback determinista", res.explanation)
+        result = agent.run("create nested directories")
+
+        self.assertFalse(result.fallback_used)
+        self.assertTrue(result.structured_response_valid)
+        self.assertTrue(result.model_selection_valid)
+        self.assertEqual(result.proposed_command, "mkdir [OPCIONES] DIRECTORIO")
+        self.assertEqual(result.selected_alias, "filesystem:1871")
+        self.assertEqual(result.model_call_count, 1)
+        self.assertEqual(
+            result.candidate_aliases,
+            ["filesystem:1871", "filesystem:1868"],
+        )
+        self.mock_retriever.retrieve.assert_called_once_with(
+            "create nested directories",
+            top_k=5,
+        )
+        self.mock_sandbox.run.assert_not_called()
+
+    def test_invalid_json_uses_top_candidate_fallback(self) -> None:
+        self.mock_retriever.retrieve.return_value = [("filesystem:1871", 0.88)]
+        self.mock_resolver.resolve.return_value = DummyDoc(
+            "mkdir -p [DIRECTORIO]",
+            "Crear árbol",
+            "mkdir -p a/b",
+        )
+        agent = ReactCommandAgent(
+            retriever=self.mock_retriever,
+            command_resolver=self.mock_resolver,
+            sandbox=self.mock_sandbox,
+        )
+        agent._request_selection = MagicMock(return_value="not json")
+
+        result = agent.run("create nested directories")
+
+        self.assertTrue(result.fallback_used)
+        self.assertFalse(result.structured_response_valid)
+        self.assertEqual(result.fallback_reason, "invalid_json")
+        self.assertEqual(result.model_call_count, 1)
+        self.assertEqual(result.selected_alias, "filesystem:1871")
+        self.assertEqual(result.proposed_command, "mkdir -p [DIRECTORIO]")
+
+    def test_unknown_alias_is_rejected(self) -> None:
+        self.mock_retriever.retrieve.return_value = [("filesystem:1871", 0.88)]
+        self.mock_resolver.resolve.return_value = DummyDoc(
+            "mkdir -p [DIRECTORIO]",
+            "Crear árbol",
+            "mkdir -p a/b",
+        )
+        agent = ReactCommandAgent(
+            retriever=self.mock_retriever,
+            command_resolver=self.mock_resolver,
+            sandbox=self.mock_sandbox,
+        )
+        agent._request_selection = MagicMock(
+            return_value=(
+                '{"selected_alias":"networking:1",'
+                '"explanation":"Invented alias"}'
+            )
+        )
+
+        result = agent.run("create nested directories")
+
+        self.assertTrue(result.fallback_used)
+        self.assertTrue(result.structured_response_valid)
+        self.assertFalse(result.model_selection_valid)
+        self.assertEqual(result.fallback_reason, "alias_not_in_candidates")
+        self.assertEqual(result.selected_alias, "filesystem:1871")
+
+    def test_ollama_error_is_one_call_and_falls_back(self) -> None:
+        self.mock_retriever.retrieve.return_value = [("filesystem:1871", 0.88)]
+        self.mock_resolver.resolve.return_value = DummyDoc(
+            "mkdir -p [DIRECTORIO]",
+            "Crear árbol",
+            "mkdir -p a/b",
+        )
+        agent = ReactCommandAgent(
+            retriever=self.mock_retriever,
+            command_resolver=self.mock_resolver,
+            sandbox=self.mock_sandbox,
+        )
+        agent._request_selection = MagicMock(side_effect=TimeoutError("timeout"))
+
+        result = agent.run("create nested directories")
+
+        agent._request_selection.assert_called_once()
+        self.assertTrue(result.fallback_used)
+        self.assertEqual(result.fallback_reason, "ollama_request_failed")
+        self.assertEqual(result.model_call_count, 1)
+
+    def test_abstain_null_alias_uses_top_candidate_fallback(self) -> None:
+        self.mock_retriever.retrieve.return_value = [("filesystem:1871", 0.88)]
+        self.mock_resolver.resolve.return_value = DummyDoc(
+            "mkdir -p [DIRECTORIO]",
+            "Crear árbol",
+            "mkdir -p a/b",
+        )
+        agent = ReactCommandAgent(
+            retriever=self.mock_retriever,
+            command_resolver=self.mock_resolver,
+            sandbox=self.mock_sandbox,
+        )
+        agent._request_selection = MagicMock(
+            return_value='{"selected_alias":null,"explanation":"Ninguno aplica."}'
+        )
+
+        result = agent.run("create nested directories")
+
+        self.assertTrue(result.fallback_used)
+        self.assertTrue(result.structured_response_valid)
+        self.assertFalse(result.model_selection_valid)
+        self.assertEqual(result.fallback_reason, "model_abstained")
+        self.assertEqual(result.selected_alias, "filesystem:1871")
+        self.assertEqual(result.model_call_count, 1)
 
     def test_agent_service_compatibility(self) -> None:
         mock_agent = MagicMock()
