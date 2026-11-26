@@ -34,6 +34,7 @@ class ReactCommandAgent:
         api_base: str = "http://localhost:11434/v1",
         api_key: str = "ollama",
         timeout: float = 30.0,
+        num_thread: int | None = None,
     ):
         self.retriever = retriever
         self.command_resolver = command_resolver
@@ -41,6 +42,7 @@ class ReactCommandAgent:
         self.model_id = model_id
         self.api_base = api_base.removesuffix("/v1").rstrip("/")
         self.timeout = timeout
+        self.num_thread = num_thread
 
     def _request_selection(
         self,
@@ -51,6 +53,9 @@ class ReactCommandAgent:
             {"query": query, "candidates": candidates},
             ensure_ascii=False,
         )
+        options: dict[str, Any] = {"temperature": 0, "num_predict": 128}
+        if self.num_thread is not None:
+            options["num_thread"] = self.num_thread
         request = Request(
             f"{self.api_base}/api/chat",
             data=json.dumps(
@@ -62,7 +67,7 @@ class ReactCommandAgent:
                     ],
                     "format": "json",
                     "stream": False,
-                    "options": {"temperature": 0, "num_predict": 128},
+                    "options": options,
                 }
             ).encode("utf-8"),
             headers={"Content-Type": "application/json"},

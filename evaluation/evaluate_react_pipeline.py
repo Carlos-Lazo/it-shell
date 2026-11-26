@@ -10,7 +10,9 @@ import logging
 import os
 import re
 import shlex
+import threading
 import time
+from concurrent.futures import ThreadPoolExecutor, as_completed
 from urllib.request import urlopen
 
 # Asegurar carga offline inmediata de embeddings si están cacheados
@@ -454,6 +456,41 @@ def save_checkpoint(path: Path, fingerprint: str, records: list[dict[str, Any]])
     temp_path.replace(path)
 
 
+class _ThreadSafeRetriever:
+    def __init__(self, retriever: Any, lock: threading.Lock):
+        self._retriever = retriever
+        self._lock = lock
+
+    def retrieve(self, query: str, top_k: int = 5) -> Any:
+        with self._lock:
+            return self._retriever.retrieve(query, top_k=top_k)
+
+
+class _ThreadSafeResolver:
+    def __init__(self, resolver: Any, lock: threading.Lock):
+        self._resolver = resolver
+        self._lock = lock
+
+    def resolve(self, alias: str, retrieval_score: float = 0.0) -> Any:
+        with self._lock:
+            return self._resolver.resolve(alias, retrieval_score=retrieval_score)
+
+
+def configure_cpu_threads(threads: int | None) -> None:
+    if not threads or threads <= 0:
+        return
+    try:
+        faiss.omp_set_num_threads(threads)
+    except Exception:
+        pass
+    try:
+        import torch
+
+        torch.set_num_threads(threads)
+    except Exception:
+        pass
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--capacities", type=Path, default=DEFAULT_CAPACITIES)
@@ -465,6 +502,9 @@ def main() -> None:
     parser.add_argument("--model", default="qwen2.5:1.5b", help="Modelo para ReAct (ej. qwen2.5:1.5b o qwen2.5-coder:1.5b)")
     parser.add_argument("--ollama-url", default="http://localhost:11434")
     parser.add_argument("--model-timeout", type=float, default=120.0)
+    parser.add_argument("--threads", type=int, default=None, help="Hilos de CPU para PyTorch/FAISS")
+    parser.add_argument("--num-thread", type=int, default=None, help="Parámetro num_thread enviado a Ollama")
+    parser.add_argument("--workers", type=int, default=1, help="Cantidad de workers concurrentes para evaluar consultas")
     parser.add_argument("--partition", choices=("all", "development", "test"), default="all")
     parser.add_argument("--limit", type=int, default=None, help="Límite máximo de consultas a evaluar")
     parser.add_argument("--mock", action="store_true", help="Usa MockReactAgent para pruebas sin daemon")
@@ -472,6 +512,14 @@ def main() -> None:
     args = parser.parse_args()
     if args.model_timeout <= 0:
         parser.error("--model-timeout must be positive")
+    if args.threads is not None and args.threads <= 0:
+        parser.error("--threads must be positive")
+    if args.num_thread is not None and args.num_thread <= 0:
+        parser.error("--num-thread must be positive")
+    if args.workers <= 0:
+        parser.error("--workers must be positive")
+
+    configure_cpu_threads(args.threads)
 
     if args.limit is not None and args.limit <= 0:
         parser.error("--limit must be positive when provided")
@@ -543,8 +591,12 @@ def main() -> None:
         print(f"[Evaluator] Backend sandbox obligatorio: {sandbox_backend}")
 
     encoder = SentenceTransformerEncoder(BGE_MODEL)
-    retriever = FaissRetriever(args.index, args.aliases, encoder)
-    resolver = CommandResolver(args.corpus)
+    retriever: Any = FaissRetriever(args.index, args.aliases, encoder)
+    resolver: Any = CommandResolver(args.corpus)
+    if args.workers > 1:
+        retrieval_lock = threading.Lock()
+        retriever = _ThreadSafeRetriever(retriever, retrieval_lock)
+        resolver = _ThreadSafeResolver(resolver, retrieval_lock)
 
     if args.mock:
         agent = MockReactAgent(retriever, resolver, model_id=args.model)
@@ -556,16 +608,10 @@ def main() -> None:
             model_id=args.model,
             api_base=f"{args.ollama_url.rstrip('/')}/v1",
             timeout=args.model_timeout,
+            num_thread=args.num_thread,
         )
 
-    processed_ids = {record["id"] for record in records}
-    for idx, q in enumerate(queries, start=1):
-        if q["id"] in processed_ids:
-            continue
-        rec = evaluate_query(q, agent, resolver, sandbox=sandbox)
-        records.append(rec)
-        processed_ids.add(q["id"])
-        save_checkpoint(checkpoint_path, fingerprint, records)
+    def _log_record(idx: int, rec: dict[str, Any]) -> None:
         status_sym = "✓" if rec["selected_command_correct"] else "✗"
         sandbox_status = (
             f"sandbox_exit={rec['final_command_sandbox_exit_code']}"
@@ -593,6 +639,40 @@ def main() -> None:
             f"{rec['latency_s']}s, {sandbox_status})",
             flush=True,
         )
+
+    processed_ids = {record["id"] for record in records}
+    pending_items = [
+        (idx, q)
+        for idx, q in enumerate(queries, start=1)
+        if q["id"] not in processed_ids
+    ]
+
+    if args.workers == 1:
+        for idx, q in pending_items:
+            rec = evaluate_query(q, agent, resolver, sandbox=sandbox)
+            records.append(rec)
+            processed_ids.add(q["id"])
+            save_checkpoint(checkpoint_path, fingerprint, records)
+            _log_record(idx, rec)
+    else:
+        records_by_id = {record["id"]: record for record in records}
+        with ThreadPoolExecutor(max_workers=args.workers) as executor:
+            future_to_item = {
+                executor.submit(evaluate_query, q, agent, resolver, sandbox=sandbox): (idx, q)
+                for idx, q in pending_items
+            }
+            for future in as_completed(future_to_item):
+                idx, q = future_to_item[future]
+                rec = future.result()
+                records_by_id[q["id"]] = rec
+                ordered_records = [
+                    records_by_id[item["id"]]
+                    for item in queries
+                    if item["id"] in records_by_id
+                ]
+                records = ordered_records
+                save_checkpoint(checkpoint_path, fingerprint, records)
+                _log_record(idx, rec)
 
     dev_records = [r for r in records if r["partition"] == "development"]
     test_records = [r for r in records if r["partition"] == "test"]

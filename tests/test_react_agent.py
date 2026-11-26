@@ -232,6 +232,39 @@ class TestReactCommandAgent(unittest.TestCase):
         self.assertEqual(result.selected_alias, "filesystem:1871")
         self.assertEqual(result.model_call_count, 1)
 
+    def test_num_thread_is_forwarded_to_ollama_options(self) -> None:
+        captured: dict[str, object] = {}
+
+        class FakeResponse:
+            def __enter__(self):
+                return self
+
+            def __exit__(self, *args):
+                return False
+
+            def read(self) -> bytes:
+                return b'{"message":{"content":"{\\"selected_alias\\":null,\\"explanation\\":\\"none\\"}"}}'
+
+        def fake_urlopen(req, timeout=30.0):
+            import json as _json
+
+            captured["payload"] = _json.loads(req.data.decode("utf-8"))
+            return FakeResponse()
+
+        agent = ReactCommandAgent(
+            retriever=self.mock_retriever,
+            command_resolver=self.mock_resolver,
+            sandbox=self.mock_sandbox,
+            num_thread=24,
+        )
+        with unittest.mock.patch(
+            "semantic_search_engine.agent.smol_agent.urlopen",
+            side_effect=fake_urlopen,
+        ):
+            agent._request_selection("list files", [])
+
+        self.assertEqual(captured["payload"]["options"]["num_thread"], 24)
+
     def test_agent_service_compatibility(self) -> None:
         mock_agent = MagicMock()
         mock_agent.run.return_value = ReactAgentResult(

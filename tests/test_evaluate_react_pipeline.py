@@ -220,6 +220,27 @@ class TestEvaluateReactPipeline(unittest.TestCase):
         self.assertIn("Respuesta JSON estructuralmente válida", md)
         self.assertIn("100.0%", md)
 
+    def test_thread_safe_wrappers_and_configure_cpu_threads(self) -> None:
+        import threading
+        from evaluation.evaluate_react_pipeline import (
+            _ThreadSafeResolver,
+            _ThreadSafeRetriever,
+            configure_cpu_threads,
+        )
+
+        configure_cpu_threads(2)
+        lock = threading.Lock()
+        retriever = MagicMock()
+        retriever.retrieve.return_value = [("filesystem:1", 0.9)]
+        resolver = MagicMock()
+        resolver.resolve.return_value = "doc"
+
+        ts_ret = _ThreadSafeRetriever(retriever, lock)
+        ts_res = _ThreadSafeResolver(resolver, lock)
+
+        self.assertEqual(ts_ret.retrieve("q", top_k=3), [("filesystem:1", 0.9)])
+        self.assertEqual(ts_res.resolve("filesystem:1"), "doc")
+
 
 if __name__ == "__main__":
     unittest.main()
