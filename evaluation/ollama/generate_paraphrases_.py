@@ -1,4 +1,5 @@
 import argparse
+from contextlib import nullcontext
 import json
 import os
 import tempfile
@@ -10,6 +11,11 @@ from urllib.error import HTTPError, URLError
 from urllib.request import Request, urlopen
 
 import yaml
+
+if __package__:
+    from .ollama_runtime import default_runtime_dir, managed_ollama
+else:
+    from ollama_runtime import default_runtime_dir, managed_ollama
 
 
 DEFAULT_CORPUS = Path("dataset_builder/corpus/ollama_corpus")
@@ -294,6 +300,20 @@ def main() -> None:
                         help="Modelo local de Ollama (default: qwen2.5:3b)")
     parser.add_argument("--ollama-url", default="http://localhost:11434",
                         help="URL base de la API de Ollama")
+    parser.add_argument(
+        "--manage-ollama",
+        action="store_true",
+        help=(
+            "Inicia Ollama desde Python si no está activo, descarga el modelo "
+            "si falta y detiene el servicio al terminar"
+        ),
+    )
+    parser.add_argument(
+        "--ollama-runtime-dir",
+        type=Path,
+        default=default_runtime_dir(),
+        help="Directorio de caché para Ollama y sus modelos",
+    )
     parser.add_argument("--timeout", type=int, default=300,
                         help="Timeout por registro en segundos (default: 300)")
     parser.add_argument("--retries", type=int, default=2,
@@ -335,42 +355,56 @@ def main() -> None:
 
     total_pending = sum(len(pending) for _, _, _, _, _, pending in work)
     print(f"Registros pendientes: {total_pending}; modelo: {args.model}")
-    for corpus_file, output_path, errors_path, results, errors, pending in work:
-        for index, record in enumerate(pending, start=1):
-            try:
-                results[record["alias"]] = generate_phrases(
-                    args.model, args.ollama_url, record, args.timeout, args.retries
-                )
-                errors.pop(record["alias"], None)
-            except ValueError as error:
-                errors[record["alias"]] = str(error)
-                save_results(output_path, results)
-                save_results(errors_path, errors)
-                print(f"[ERROR] {record['alias']}: {error}; continúo con el siguiente registro")
-            except (OSError, RuntimeError) as error:
-                errors[record["alias"]] = str(error)
-                save_results(output_path, results)
-                save_results(errors_path, errors)
-                raise RuntimeError(
-                    f"Falló {record['alias']}; resultados previos guardados en "
-                    f"{output_path}. Reejecuta con --resume para reintentar este alias: {error}"
-                ) from error
-
-            save_results(output_path, results)
-            save_results(errors_path, errors)
-            if index % 10 == 0 or index == len(pending):
-                print(
-                    f"{corpus_file.name}: procesados {index}/{len(pending)}; "
-                    f"último alias: {record['alias']}"
-                )
-
-        if not output_path.exists():
-            save_results(output_path, results)
-        save_results(errors_path, errors)
-        print(
-            f"Resultado guardado en {output_path} ({len(results)} aliases); "
-            f"fallidos: {len(errors)}"
+    ollama_context = (
+        managed_ollama(
+            args.ollama_url,
+            args.model,
+            args.ollama_runtime_dir,
         )
+        if args.manage_ollama and total_pending
+        else nullcontext()
+    )
+    with ollama_context:
+        for corpus_file, output_path, errors_path, results, errors, pending in work:
+            for index, record in enumerate(pending, start=1):
+                try:
+                    results[record["alias"]] = generate_phrases(
+                        args.model, args.ollama_url, record, args.timeout, args.retries
+                    )
+                    errors.pop(record["alias"], None)
+                except ValueError as error:
+                    errors[record["alias"]] = str(error)
+                    save_results(output_path, results)
+                    save_results(errors_path, errors)
+                    print(
+                        f"[ERROR] {record['alias']}: {error}; "
+                        "continúo con el siguiente registro"
+                    )
+                except (OSError, RuntimeError) as error:
+                    errors[record["alias"]] = str(error)
+                    save_results(output_path, results)
+                    save_results(errors_path, errors)
+                    raise RuntimeError(
+                        f"Falló {record['alias']}; resultados previos guardados en "
+                        f"{output_path}. Reejecuta con --resume para reintentar "
+                        f"este alias: {error}"
+                    ) from error
+
+                save_results(output_path, results)
+                save_results(errors_path, errors)
+                if index % 10 == 0 or index == len(pending):
+                    print(
+                        f"{corpus_file.name}: procesados {index}/{len(pending)}; "
+                        f"último alias: {record['alias']}"
+                    )
+
+            if not output_path.exists():
+                save_results(output_path, results)
+            save_results(errors_path, errors)
+            print(
+                f"Resultado guardado en {output_path} ({len(results)} aliases); "
+                f"fallidos: {len(errors)}"
+            )
 
 
 if __name__ == "__main__":
