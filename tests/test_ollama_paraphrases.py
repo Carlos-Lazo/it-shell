@@ -35,15 +35,27 @@ class OllamaParaphraseTests(unittest.TestCase):
 
     def test_parse_phrases_validates_model_response(self):
         self.assertEqual(
-            parse_phrases('{"phrases": ["  find files  ", "locate files"]}', "filesystem:7"),
-            ["find files", "locate files"],
+            parse_phrases(
+                '{"phrases_en": ["  find files  ", "locate files"],'
+                '"phrases_es": ["buscar archivos"]}',
+                "filesystem:7",
+            ),
+            ["find files", "locate files", "buscar archivos"],
         )
         with self.assertRaises(ValueError):
-            parse_phrases('{"phrases": ["one", "two", "three", "four", "five"]}', "filesystem:7")
+            parse_phrases(
+                '{"phrases_en": [], "phrases_es": ["buscar archivos"]}',
+                "filesystem:7",
+            )
 
     def test_generation_sends_only_intent_to_model(self):
         response_body = json.dumps({
-            "message": {"content": '{"phrases": ["choose a file-list character encoding"]}'}
+            "message": {
+                "content": (
+                    '{"phrases_en":["choose a file-list character encoding"],'
+                    '"phrases_es":["elegir la codificación de la lista de archivos"]}'
+                )
+            }
         }).encode("utf-8")
         record = {
             "alias": "filesystem:7",
@@ -59,7 +71,13 @@ class OllamaParaphraseTests(unittest.TestCase):
             phrases = generate_phrases("qwen2.5:3b", "http://localhost:11434", record, 10)
 
         payload = json.loads(mocked_urlopen.call_args.args[0].data)
-        self.assertEqual(phrases, ["choose a file-list character encoding"])
+        self.assertEqual(
+            phrases,
+            [
+                "choose a file-list character encoding",
+                "elegir la codificación de la lista de archivos",
+            ],
+        )
         self.assertEqual(
             json.loads(payload["messages"][1]["content"]),
             {"intent": "set charset for list files"},
@@ -67,8 +85,21 @@ class OllamaParaphraseTests(unittest.TestCase):
 
     def test_generation_retries_invalid_json_response(self):
         response_bodies = [
-            json.dumps({"message": {"content": '{"phrases": ["one", "two", "three", "four", "five"]}'}}),
-            json.dumps({"message": {"content": '{"phrases": ["choose a file-list encoding"]}'}}),
+            json.dumps({
+                "message": {
+                    "content": (
+                        '{"phrases_en":[],"phrases_es":["elegir una codificación"]}'
+                    )
+                }
+            }),
+            json.dumps({
+                "message": {
+                    "content": (
+                        '{"phrases_en":["choose a file-list encoding"],'
+                        '"phrases_es":["elegir una codificación de lista"]}'
+                    )
+                }
+            }),
         ]
         record = {"alias": "filesystem:7", "intent": "set charset for list files"}
 
@@ -78,14 +109,25 @@ class OllamaParaphraseTests(unittest.TestCase):
         ) as mocked_urlopen:
             phrases = generate_phrases("qwen2.5:3b", "http://localhost:11434", record, 10)
 
-        self.assertEqual(phrases, ["choose a file-list encoding"])
+        self.assertEqual(
+            phrases,
+            [
+                "choose a file-list encoding",
+                "elegir una codificación de lista",
+            ],
+        )
         self.assertEqual(mocked_urlopen.call_count, 2)
         retry_payload = json.loads(mocked_urlopen.call_args_list[1].args[0].data)
         self.assertEqual(retry_payload["messages"][-1]["role"], "user")
 
     def test_generation_retries_connection_timeout(self):
         response_body = json.dumps({
-            "message": {"content": '{"phrases": ["choose a file-list encoding"]}'}
+            "message": {
+                "content": (
+                    '{"phrases_en":["choose a file-list encoding"],'
+                    '"phrases_es":["elegir una codificación de lista"]}'
+                )
+            }
         }).encode("utf-8")
         record = {"alias": "filesystem:7", "intent": "set charset for list files"}
 
@@ -98,7 +140,13 @@ class OllamaParaphraseTests(unittest.TestCase):
         ):
             phrases = generate_phrases("qwen2.5:3b", "http://localhost:11434", record, 10)
 
-        self.assertEqual(phrases, ["choose a file-list encoding"])
+        self.assertEqual(
+            phrases,
+            [
+                "choose a file-list encoding",
+                "elegir una codificación de lista",
+            ],
+        )
         self.assertEqual(mocked_urlopen.call_count, 2)
 
     def test_save_results_writes_json(self):

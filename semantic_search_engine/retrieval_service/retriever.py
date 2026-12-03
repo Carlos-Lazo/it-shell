@@ -107,3 +107,42 @@ class FaissRetriever:
             results.sort(key=lambda item: item[1], reverse=True)
 
         return results[:top_k]
+
+
+class CommandDeduplicatingRetriever:
+    """Over-retrieves candidates and keeps only the highest-ranked hit per base command."""
+
+    def __init__(
+        self,
+        base_retriever,
+        command_resolver,
+        over_retrieve_k: int = 50,
+    ) -> None:
+        if over_retrieve_k <= 0:
+            raise ValueError("over_retrieve_k debe ser mayor que cero.")
+        self.base_retriever = base_retriever
+        self.command_resolver = command_resolver
+        self.over_retrieve_k = over_retrieve_k
+
+    def retrieve(self, query: str, top_k: int) -> list[tuple[str, float]]:
+        if top_k <= 0:
+            return []
+        fetch_k = max(top_k, self.over_retrieve_k)
+        hits = self.base_retriever.retrieve(query, top_k=fetch_k)
+        seen_commands: set[str] = set()
+        deduped: list[tuple[str, float]] = []
+        for alias, score in hits:
+            alias_str = str(alias)
+            try:
+                doc = self.command_resolver.resolve(alias_str)
+                command_text = str(getattr(doc, "command", alias_str)).strip()
+            except Exception:
+                command_text = alias_str
+            base_command = command_text.split(maxsplit=1)[0] if command_text else alias_str
+            if base_command in seen_commands:
+                continue
+            seen_commands.add(base_command)
+            deduped.append((alias_str, float(score)))
+            if len(deduped) == top_k:
+                break
+        return deduped

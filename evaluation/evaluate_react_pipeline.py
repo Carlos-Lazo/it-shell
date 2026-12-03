@@ -37,7 +37,9 @@ from semantic_search_engine.agent.smol_agent import (
     ReactCommandAgent,
 )
 from semantic_search_engine.pipeline_builder_service.command_resolver import CommandResolver
+from semantic_search_engine.retrieval_service.bm25_search import HybridBM25Retriever
 from semantic_search_engine.retrieval_service.retriever import (
+    CommandDeduplicatingRetriever,
     FaissRetriever,
     SentenceTransformerEncoder,
 )
@@ -50,6 +52,9 @@ DEFAULT_CAPACITIES = ROOT / "evaluation/capacity/plain_source.yaml"
 DEFAULT_CORPUS = ROOT / "dataset_builder/corpus"
 DEFAULT_INDEX = ROOT / "dataset_builder/indexer/artifacts/bge-m3/index.faiss"
 DEFAULT_ALIASES = ROOT / "dataset_builder/indexer/artifacts/bge-m3/aliases.npy"
+DEFAULT_BM25_INDEX = (
+    ROOT / "dataset_builder/indexer/artifacts/bm25_debian12_enriched_paraphrases_lucene9"
+)
 DEFAULT_OUTPUT = ROOT / "evaluation/capacity/react_pipeline_evaluation.json"
 DEFAULT_MD_OUTPUT = ROOT / "evaluation/capacity/react_pipeline_report.md"
 BGE_MODEL = "BAAI/bge-m3"
@@ -86,6 +91,7 @@ class MockReactAgent:
             fallback_used=False,
             structured_response_valid=True,
             model_selection_valid=True,
+            candidate_aliases=[alias for alias, _ in hits],
         )
 
 
@@ -118,7 +124,11 @@ def ollama_metadata(base_url: str, model_name: str) -> dict[str, Any]:
     }
 
 
-def compute_metrics(records: list[dict[str, Any]]) -> dict[str, Any]:
+def compute_metrics(
+    records: list[dict[str, Any]],
+    input_price_per_million: float | None = None,
+    output_price_per_million: float | None = None,
+) -> dict[str, Any]:
     total = len(records)
     if total == 0:
         return {
@@ -127,6 +137,9 @@ def compute_metrics(records: list[dict[str, Any]]) -> dict[str, Any]:
             "accuracy": 0.0,
             "correct_proposals": 0,
             "proposal_accuracy": 0.0,
+            "retrieval_hit_count": 0,
+            "retrieval_hit_rate": 0.0,
+            "model_accuracy_given_retrieval_hit": 0.0,
             "model_call_count": 0,
             "structured_response_valid_count": 0,
             "structured_response_valid_rate": 0.0,
@@ -147,11 +160,21 @@ def compute_metrics(records: list[dict[str, Any]]) -> dict[str, Any]:
             "avg_latency_s": 0.0,
             "avg_sandbox_execution_latency_s": 0.0,
             "avg_end_to_end_latency_s": 0.0,
+            "input_tokens_total": 0,
+            "output_tokens_total": 0,
+            "estimated_cost_usd": 0.0
+            if input_price_per_million is not None
+            and output_price_per_million is not None
+            else None,
         }
 
     correct_count = sum(1 for r in records if r["selected_command_correct"])
     correct_proposal_count = sum(
         1 for r in records if r["proposed_command_correct"]
+    )
+    retrieval_hit_count = sum(1 for r in records if r.get("retrieval_hit"))
+    retrieval_hit_correct_count = sum(
+        1 for r in records if r.get("retrieval_hit") and r["selected_command_correct"]
     )
     sandbox_attempt_count = sum(
         1 for r in records if r["final_command_sandbox_attempted"]
@@ -180,10 +203,25 @@ def compute_metrics(records: list[dict[str, Any]]) -> dict[str, Any]:
         1 for r in fallback_records if r["selected_command_correct"]
     )
     total_latency = sum(r["latency_s"] for r in records)
+    input_tokens_total = sum(r.get("input_tokens") or 0 for r in records)
+    output_tokens_total = sum(r.get("output_tokens") or 0 for r in records)
     fallback_reasons = Counter(
         r["fallback_reason"] or "unspecified"
         for r in fallback_records
     )
+    estimated_cost = None
+    if (
+        input_price_per_million is not None
+        and output_price_per_million is not None
+    ):
+        estimated_cost = round(
+            (
+                input_tokens_total * input_price_per_million
+                + output_tokens_total * output_price_per_million
+            )
+            / 1_000_000,
+            6,
+        )
 
     return {
         "queries": total,
@@ -191,6 +229,11 @@ def compute_metrics(records: list[dict[str, Any]]) -> dict[str, Any]:
         "accuracy": round(correct_count / total, 4),
         "correct_proposals": correct_proposal_count,
         "proposal_accuracy": round(correct_proposal_count / total, 4),
+        "retrieval_hit_count": retrieval_hit_count,
+        "retrieval_hit_rate": round(retrieval_hit_count / total, 4),
+        "model_accuracy_given_retrieval_hit": round(
+            retrieval_hit_correct_count / retrieval_hit_count, 4
+        ) if retrieval_hit_count else 0.0,
         "model_call_count": len(model_attempts),
         "structured_response_valid_count": valid_response_count,
         "structured_response_valid_rate": round(
@@ -225,6 +268,9 @@ def compute_metrics(records: list[dict[str, Any]]) -> dict[str, Any]:
             sum(record["end_to_end_latency_s"] for record in records) / total,
             2,
         ),
+        "input_tokens_total": input_tokens_total,
+        "output_tokens_total": output_tokens_total,
+        "estimated_cost_usd": estimated_cost,
     }
 
 
@@ -278,6 +324,17 @@ def evaluate_query(
 
     relevant = query_item.get("relevant_commands", [])
     is_correct = bool(base_command and base_command in relevant)
+    relevant_set = set(relevant)
+    retrieval_hit = False
+    for alias in res.candidate_aliases:
+        try:
+            cand_doc = command_resolver.resolve(alias)
+            cand_cmd = str(getattr(cand_doc, "command", "")).split(maxsplit=1)
+            if cand_cmd and cand_cmd[0] in relevant_set:
+                retrieval_hit = True
+                break
+        except Exception:
+            continue
     proposal_base_command = proposed_base_command(res.proposed_command)
     proposal_is_correct = bool(
         proposal_base_command and proposal_base_command in relevant
@@ -302,11 +359,14 @@ def evaluate_query(
         "selected_command_correct": is_correct,
         "proposed_base_command": proposal_base_command,
         "proposed_command_correct": proposal_is_correct,
+        "retrieval_hit": retrieval_hit,
         "explanation": res.explanation,
         "model_call_count": res.model_call_count,
         "structured_response_valid": res.structured_response_valid,
         "model_selection_valid": res.model_selection_valid,
         "fallback_reason": res.fallback_reason,
+        "input_tokens": res.input_tokens,
+        "output_tokens": res.output_tokens,
         "candidate_aliases": res.candidate_aliases,
         "final_command_sandbox_attempted": sandbox_result is not None,
         "final_command_sandbox_success": bool(
@@ -346,7 +406,7 @@ def generate_markdown_report(report_data: dict[str, Any]) -> str:
         f"# Evaluación de selección estructurada: {meta['model']}",
         "",
         f"- **Fecha:** {meta['evaluated_at']}",
-        f"- **Modelo:** `{meta['model']}` (Ollama)",
+        f"- **Modelo:** `{meta['model']}` ({meta['provider']})",
         f"- **Total consultas evaluadas:** {meta['total_queries']} ({meta['dev_queries']} dev, {meta['test_queries']} test)",
         f"- **Modo mock:** `{meta['mock_mode']}`",
         f"- **Sandbox requerido:** `{meta['sandbox_backend']}`",
@@ -359,6 +419,8 @@ def generate_markdown_report(report_data: dict[str, Any]) -> str:
         "|---|---:|---:|---:|",
         f"| Consultas | {overall['queries']} | {dev['queries']} | {test['queries']} |",
         f"| Acierto de comando total (incluye fallback) | **{overall['accuracy']*100:.1f}%** ({overall['correct_selections']}/{overall['queries']}) | {dev['accuracy']*100:.1f}% | **{test['accuracy']*100:.1f}%** |",
+        f"| Recall@K del retriever (comando en candidatos) | **{overall['retrieval_hit_rate']*100:.1f}%** ({overall['retrieval_hit_count']}/{overall['queries']}) | {dev['retrieval_hit_rate']*100:.1f}% | **{test['retrieval_hit_rate']*100:.1f}%** |",
+        f"| Acierto dado retrieval exitoso | **{overall['model_accuracy_given_retrieval_hit']*100:.1f}%** | {dev['model_accuracy_given_retrieval_hit']*100:.1f}% | **{test['model_accuracy_given_retrieval_hit']*100:.1f}%** |",
         f"| Acierto del modelo, selecciones válidas sin fallback | **{overall['model_selection_accuracy']*100:.1f}%** ({overall['model_selected_correct_count']}/{overall['model_selected_query_count']}) | {dev['model_selection_accuracy']*100:.1f}% ({dev['model_selected_correct_count']}/{dev['model_selected_query_count']}) | **{test['model_selection_accuracy']*100:.1f}%** ({test['model_selected_correct_count']}/{test['model_selected_query_count']}) |",
         f"| Respuesta JSON estructuralmente válida | {overall['structured_response_valid_rate']*100:.1f}% ({overall['structured_response_valid_count']}/{overall['model_call_count']}) | {dev['structured_response_valid_rate']*100:.1f}% | {test['structured_response_valid_rate']*100:.1f}% |",
         f"| Selección válida dentro de candidatos | {overall['model_selection_valid_rate']*100:.1f}% ({overall['model_selection_valid_count']}/{overall['model_call_count']}) | {dev['model_selection_valid_rate']*100:.1f}% | {test['model_selection_valid_rate']*100:.1f}% |",
@@ -367,14 +429,18 @@ def generate_markdown_report(report_data: dict[str, Any]) -> str:
         f"| Fallback | {overall['fallback_rate']*100:.1f}% ({overall['fallback_count']}/{overall['queries']}) | {dev['fallback_rate']*100:.1f}% | {test['fallback_rate']*100:.1f}% |",
         f"| Latencia media por query | {overall['avg_latency_s']}s | {dev['avg_latency_s']}s | {test['avg_latency_s']}s |",
         f"| Latencia media total (incluye sandbox final) | {overall['avg_end_to_end_latency_s']}s | {dev['avg_end_to_end_latency_s']}s | {test['avg_end_to_end_latency_s']}s |",
+        f"| Tokens entrada / salida | {overall['input_tokens_total']} / {overall['output_tokens_total']} | {dev['input_tokens_total']} / {dev['output_tokens_total']} | {test['input_tokens_total']} / {test['output_tokens_total']} |",
         "",
         "Los aciertos totales incluyen fallback; la exactitud del modelo se calcula solo cuando su respuesta JSON fue válida y seleccionó un alias de los candidatos. El sandbox final no evalúa los criterios semánticos de la consulta.",
         "",
-        "### Causas del fallback",
-        "",
-        "| Causa | Consultas |",
-        "|---|---:|",
     ]
+    if overall["estimated_cost_usd"] is not None:
+        lines.append(
+            f"- **Costo API estimado:** ${overall['estimated_cost_usd']:.6f} USD "
+            f"(entrada ${meta['input_price_per_million_usd']}/1M tokens; "
+            f"salida ${meta['output_price_per_million_usd']}/1M tokens)."
+        )
+    lines.extend(["", "### Causas del fallback", "", "| Causa | Consultas |", "|---|---:|"])
     for reason, count in overall["fallback_reasons"].items():
         lines.append(f"| `{reason}` | {count} |")
 
@@ -402,6 +468,7 @@ def generate_markdown_report(report_data: dict[str, Any]) -> str:
 def checkpoint_fingerprint(
     *,
     model: str,
+    provider: str,
     ollama: dict[str, Any] | None,
     sandbox_backend: str,
     capacities_path: Path,
@@ -411,7 +478,12 @@ def checkpoint_fingerprint(
     partition: str,
     limit: int | None,
     model_timeout: float,
+    candidate_count: int = 5,
     mock: bool,
+    retrieval_mode: str = "dense",
+    hybrid_alpha: float = 0.5,
+    deduplicate_commands: bool = False,
+    over_retrieve_k: int = 50,
 ) -> str:
     corpus_hashes = {
         path.relative_to(corpus_dir).as_posix(): sha256_file(path)
@@ -419,6 +491,7 @@ def checkpoint_fingerprint(
     }
     inputs = {
         "model": model,
+        "provider": provider,
         "ollama": ollama,
         "sandbox_backend": sandbox_backend,
         "capacities_sha256": sha256_file(capacities_path),
@@ -429,14 +502,24 @@ def checkpoint_fingerprint(
         "limit": limit,
         "mock": mock,
         "system_prompt_sha256": hashlib.sha256(
-            SYSTEM_PROMPT.encode("utf-8")
+            SYSTEM_PROMPT.replace(
+                "or null if none fits",
+                "or 0 if none fits",
+            ).encode("utf-8")
+            if provider == "gemini"
+            else SYSTEM_PROMPT.encode("utf-8")
         ).hexdigest(),
-        "candidate_count": 5,
+        "candidate_count": candidate_count,
+        "include_example": True,
         "response_format": "json",
         "max_output_tokens": 128,
         "sandbox_timeout_seconds": 2.0,
         "model_timeout_seconds": model_timeout,
         "protocol_version": PROTOCOL_VERSION,
+        "retrieval_mode": retrieval_mode,
+        "hybrid_alpha": hybrid_alpha,
+        "deduplicate_commands": deduplicate_commands,
+        "over_retrieve_k": over_retrieve_k,
     }
     return hashlib.sha256(
         json.dumps(inputs, sort_keys=True).encode("utf-8")
@@ -500,24 +583,60 @@ def main() -> None:
     parser.add_argument("--output", type=Path, default=DEFAULT_OUTPUT)
     parser.add_argument("--markdown-output", type=Path, default=DEFAULT_MD_OUTPUT)
     parser.add_argument("--model", default="qwen2.5:1.5b", help="Modelo para ReAct (ej. qwen2.5:1.5b o qwen2.5-coder:1.5b)")
+    parser.add_argument("--provider", choices=("ollama", "gemini"), default="ollama")
     parser.add_argument("--ollama-url", default="http://localhost:11434")
     parser.add_argument("--model-timeout", type=float, default=120.0)
+    parser.add_argument(
+        "--input-price-per-million",
+        type=float,
+        help="Precio USD por millón de tokens de entrada para estimar costo Gemini",
+    )
+    parser.add_argument(
+        "--output-price-per-million",
+        type=float,
+        help="Precio USD por millón de tokens de salida para estimar costo Gemini",
+    )
     parser.add_argument("--threads", type=int, default=None, help="Hilos de CPU para PyTorch/FAISS")
     parser.add_argument("--num-thread", type=int, default=None, help="Parámetro num_thread enviado a Ollama")
     parser.add_argument("--workers", type=int, default=1, help="Cantidad de workers concurrentes para evaluar consultas")
+    parser.add_argument("--candidate-count", type=int, default=5, help="Cantidad de candidatos entregados al modelo (por defecto: 5)")
+    parser.add_argument("--retrieval-mode", choices=("dense", "hybrid_rrf"), default="dense", help="Estrategia de retrieval (dense o hybrid_rrf con BM25 paráfrasis)")
+    parser.add_argument("--bm25-index", type=Path, default=DEFAULT_BM25_INDEX, help="Ruta al índice BM25 Lucene para modo hybrid_rrf")
+    parser.add_argument("--hybrid-alpha", type=float, default=0.5, help="Peso dense vs BM25 en RRF (0.5 = igual peso)")
+    parser.add_argument("--deduplicate-commands", action="store_true", help="Deduplica candidatos por comando base manteniendo el mejor score")
+    parser.add_argument("--over-retrieve-k", type=int, default=50, help="Pool inicial antes de RRF/deduplicación")
     parser.add_argument("--partition", choices=("all", "development", "test"), default="all")
     parser.add_argument("--limit", type=int, default=None, help="Límite máximo de consultas a evaluar")
     parser.add_argument("--mock", action="store_true", help="Usa MockReactAgent para pruebas sin daemon")
+    parser.add_argument("--no-sandbox", action="store_true", default=False, help="Deshabilita sandbox (Horizonte A: solo sugerencia de comando, sin ejecución)")
     parser.add_argument("--checkpoint", type=Path, help="Ruta del checkpoint reanudable")
     args = parser.parse_args()
     if args.model_timeout <= 0:
         parser.error("--model-timeout must be positive")
+    if (args.input_price_per_million is None) != (
+        args.output_price_per_million is None
+    ):
+        parser.error(
+            "--input-price-per-million and --output-price-per-million "
+            "must be provided together"
+        )
+    for price in (args.input_price_per_million, args.output_price_per_million):
+        if price is not None and price < 0:
+            parser.error("Token prices must be non-negative")
+    if args.provider != "gemini" and args.input_price_per_million is not None:
+        parser.error("Token price options are only available with --provider gemini")
     if args.threads is not None and args.threads <= 0:
         parser.error("--threads must be positive")
     if args.num_thread is not None and args.num_thread <= 0:
         parser.error("--num-thread must be positive")
     if args.workers <= 0:
         parser.error("--workers must be positive")
+    if args.candidate_count <= 0:
+        parser.error("--candidate-count must be positive")
+    if not 0.0 <= args.hybrid_alpha <= 1.0:
+        parser.error("--hybrid-alpha must be between 0.0 and 1.0")
+    if args.over_retrieve_k <= 0:
+        parser.error("--over-retrieve-k must be positive")
 
     configure_cpu_threads(args.threads)
 
@@ -550,11 +669,20 @@ def main() -> None:
                 "Expected fixed capacity split of 86 development and 36 test"
             )
 
-    ollama_info = None if args.mock else ollama_metadata(args.ollama_url, args.model)
-    sandbox = None if args.mock else AutoSandbox(force_backend="bubblewrap")
-    sandbox_backend = sandbox.backend_name if sandbox else "not_used_mock"
+    gemini_api_key = os.environ.get("GEMINI_API_KEY")
+    if args.provider == "gemini" and not args.mock and not gemini_api_key:
+        parser.error("--provider gemini requires GEMINI_API_KEY in the environment")
+    ollama_info = (
+        ollama_metadata(args.ollama_url, args.model)
+        if args.provider == "ollama" and not args.mock
+        else None
+    )
+    disable_sandbox = args.mock or args.no_sandbox
+    sandbox = None if disable_sandbox else AutoSandbox(force_backend="bubblewrap")
+    sandbox_backend = sandbox.backend_name if sandbox else ("not_used_mock" if args.mock else "disabled_no_sandbox")
     fingerprint = checkpoint_fingerprint(
         model=args.model,
+        provider=args.provider,
         ollama=ollama_info,
         sandbox_backend=sandbox_backend,
         capacities_path=args.capacities,
@@ -564,7 +692,12 @@ def main() -> None:
         partition=args.partition,
         limit=args.limit,
         model_timeout=args.model_timeout,
+        candidate_count=args.candidate_count,
         mock=args.mock,
+        retrieval_mode=args.retrieval_mode,
+        hybrid_alpha=args.hybrid_alpha,
+        deduplicate_commands=args.deduplicate_commands,
+        over_retrieve_k=args.over_retrieve_k,
     )
     checkpoint_path = args.checkpoint or args.output.with_suffix(
         args.output.suffix + ".partial.json"
@@ -591,8 +724,26 @@ def main() -> None:
         print(f"[Evaluator] Backend sandbox obligatorio: {sandbox_backend}")
 
     encoder = SentenceTransformerEncoder(BGE_MODEL)
-    retriever: Any = FaissRetriever(args.index, args.aliases, encoder)
     resolver: Any = CommandResolver(args.corpus)
+    if args.retrieval_mode == "hybrid_rrf":
+        retriever: Any = HybridBM25Retriever.from_paths(
+            args.bm25_index,
+            args.index,
+            args.aliases,
+            encoder,
+            top_k=max(args.candidate_count, args.over_retrieve_k),
+            alpha=args.hybrid_alpha,
+            fusion_mode="rrf",
+            over_retrieve_k=args.over_retrieve_k,
+        )
+    else:
+        retriever = FaissRetriever(args.index, args.aliases, encoder)
+    if args.deduplicate_commands:
+        retriever = CommandDeduplicatingRetriever(
+            retriever,
+            resolver,
+            over_retrieve_k=args.over_retrieve_k,
+        )
     if args.workers > 1:
         retrieval_lock = threading.Lock()
         retriever = _ThreadSafeRetriever(retriever, retrieval_lock)
@@ -609,6 +760,9 @@ def main() -> None:
             api_base=f"{args.ollama_url.rstrip('/')}/v1",
             timeout=args.model_timeout,
             num_thread=args.num_thread,
+            candidate_count=args.candidate_count,
+            provider=args.provider,
+            gemini_api_key=gemini_api_key,
         )
 
     def _log_record(idx: int, rec: dict[str, Any]) -> None:
@@ -681,10 +835,22 @@ def main() -> None:
         en_recs = [r for r in part_recs if r["language"] == "en"]
         es_recs = [r for r in part_recs if r["language"] == "es"]
         return {
-            "metrics": compute_metrics(part_recs),
+            "metrics": compute_metrics(
+                part_recs,
+                args.input_price_per_million,
+                args.output_price_per_million,
+            ),
             "language_metrics": {
-                "en": compute_metrics(en_recs),
-                "es": compute_metrics(es_recs),
+                "en": compute_metrics(
+                    en_recs,
+                    args.input_price_per_million,
+                    args.output_price_per_million,
+                ),
+                "es": compute_metrics(
+                    es_recs,
+                    args.input_price_per_million,
+                    args.output_price_per_million,
+                ),
             },
             "queries": part_recs,
         }
@@ -694,6 +860,7 @@ def main() -> None:
         "kind": "structured_command_selection_evaluation",
         "metadata": {
             "model": args.model,
+            "provider": args.provider,
             "mock_mode": args.mock,
             "evaluated_at": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
             "total_queries": len(records),
@@ -701,11 +868,17 @@ def main() -> None:
             "test_queries": len(test_records),
             "partition_requested": args.partition,
             "ollama": ollama_info,
+            "input_price_per_million_usd": args.input_price_per_million,
+            "output_price_per_million_usd": args.output_price_per_million,
             "sandbox_backend": sandbox_backend,
             "sandbox_timeout_seconds": 2.0,
             "model_timeout_seconds": args.model_timeout,
             "selection_mode": "single_turn_structured_json",
-            "candidate_count": 5,
+            "candidate_count": args.candidate_count,
+            "retrieval_mode": args.retrieval_mode,
+            "hybrid_alpha": args.hybrid_alpha,
+            "deduplicate_commands": args.deduplicate_commands,
+            "over_retrieve_k": args.over_retrieve_k,
             "protocol_version": PROTOCOL_VERSION,
             "acceptance_criteria_status": (
                 "not_automatically_evaluated; sandbox success only means exit code 0"
@@ -721,7 +894,11 @@ def main() -> None:
                 "embedding_model": BGE_MODEL,
             },
         },
-        "overall_metrics": compute_metrics(records),
+        "overall_metrics": compute_metrics(
+            records,
+            args.input_price_per_million,
+            args.output_price_per_million,
+        ),
         "partitions": {
             "development": partition_summary(dev_records),
             "test": partition_summary(test_records),

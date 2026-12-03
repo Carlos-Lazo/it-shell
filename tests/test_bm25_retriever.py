@@ -134,6 +134,45 @@ class TestHybridBM25Retriever(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "JSON raw"):
             retriever.search("query")
 
+    def test_rrf_fusion_and_command_dedup_retriever(self) -> None:
+        from types import SimpleNamespace
+        from semantic_search_engine.retrieval_service.retriever import (
+            CommandDeduplicatingRetriever,
+        )
+
+        rrf_retriever = HybridBM25Retriever(
+            self.searcher,
+            self.index,
+            self.aliases,
+            FakeEncoder(),
+            top_k=3,
+            alpha=0.5,
+            fusion_mode="rrf",
+            over_retrieve_k=3,
+        )
+        hits = rrf_retriever.retrieve("query", top_k=3)
+        self.assertEqual([alias for alias, _ in hits], ["shared:1", "dense:1", "bm25:1"])
+
+        with self.assertRaises(ValueError):
+            HybridBM25Retriever(
+                self.searcher,
+                self.index,
+                self.aliases,
+                FakeEncoder(),
+                fusion_mode="unknown",
+            )
+
+        resolver = SimpleNamespace(
+            resolve=lambda alias: {
+                "shared:1": SimpleNamespace(command="mkdir -p"),
+                "dense:1": SimpleNamespace(command="mkdir dir"),
+                "bm25:1": SimpleNamespace(command="ls -la"),
+            }[alias]
+        )
+        dedup = CommandDeduplicatingRetriever(rrf_retriever, resolver, over_retrieve_k=3)
+        dedup_hits = dedup.retrieve("query", top_k=2)
+        self.assertEqual([alias for alias, _ in dedup_hits], ["shared:1", "bm25:1"])
+
 
 if __name__ == "__main__":
     unittest.main()

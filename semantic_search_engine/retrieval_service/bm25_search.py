@@ -34,11 +34,18 @@ class HybridBM25Retriever:
         top_k: int = 15,
         alpha: float = 0.5,
         allowed_categories: tuple[str, ...] | None = None,
+        fusion_mode: str = "linear",
+        rrf_k: int = 60,
+        over_retrieve_k: int = 50,
     ) -> None:
         if top_k <= 0:
             raise ValueError("top_k debe ser mayor que cero.")
         if not 0 <= alpha <= 1:
             raise ValueError("alpha debe estar entre 0 y 1.")
+        if fusion_mode not in {"linear", "rrf"}:
+            raise ValueError("fusion_mode debe ser 'linear' o 'rrf'.")
+        if rrf_k <= 0 or over_retrieve_k <= 0:
+            raise ValueError("rrf_k y over_retrieve_k deben ser mayores que cero.")
         if faiss_index.ntotal != len(aliases):
             raise ValueError("El índice FAISS y sus aliases no están alineados.")
 
@@ -48,6 +55,9 @@ class HybridBM25Retriever:
         self.encoder = encoder
         self.top_k = top_k
         self.alpha = alpha
+        self.fusion_mode = fusion_mode
+        self.rrf_k = rrf_k
+        self.over_retrieve_k = over_retrieve_k
         self.allowed_categories = (
             frozenset(allowed_categories) if allowed_categories is not None else None
         )
@@ -77,6 +87,9 @@ class HybridBM25Retriever:
         top_k: int = 15,
         alpha: float = 0.5,
         allowed_categories: tuple[str, ...] | None = None,
+        fusion_mode: str = "linear",
+        rrf_k: int = 60,
+        over_retrieve_k: int = 50,
     ) -> HybridBM25Retriever:
         """Load the Pyserini and FAISS indices from the project's artifact paths."""
         return cls(
@@ -87,6 +100,9 @@ class HybridBM25Retriever:
             top_k,
             alpha,
             allowed_categories,
+            fusion_mode=fusion_mode,
+            rrf_k=rrf_k,
+            over_retrieve_k=over_retrieve_k,
         )
 
     @staticmethod
@@ -145,18 +161,33 @@ class HybridBM25Retriever:
         if limit <= 0:
             raise ValueError("top_k debe ser mayor que cero.")
 
-        bm25_results = self._bm25_results(query, limit)
-        dense_results = self._dense_results(query, limit)
-        bm25_scores = self._normalize([score for _, score, _ in bm25_results])
-        dense_scores = self._normalize([score for _, score in dense_results])
-        bm25_ranked = {
-            alias: (bm25_scores[rank], intent, rank)
-            for rank, (alias, _, intent) in enumerate(bm25_results)
-        }
-        dense_ranked = {
-            alias: (dense_scores[rank], rank)
-            for rank, (alias, _) in enumerate(dense_results)
-        }
+        fetch_limit = (
+            max(limit, self.over_retrieve_k)
+            if self.fusion_mode == "rrf" and self.allowed_categories is None
+            else limit
+        )
+        bm25_results = self._bm25_results(query, fetch_limit)
+        dense_results = self._dense_results(query, fetch_limit)
+        if self.fusion_mode == "rrf":
+            bm25_ranked = {
+                alias: (1.0 / (self.rrf_k + rank), intent, rank - 1)
+                for rank, (alias, _, intent) in enumerate(bm25_results, start=1)
+            }
+            dense_ranked = {
+                alias: (1.0 / (self.rrf_k + rank), rank - 1)
+                for rank, (alias, _) in enumerate(dense_results, start=1)
+            }
+        else:
+            bm25_scores = self._normalize([score for _, score, _ in bm25_results])
+            dense_scores = self._normalize([score for _, score in dense_results])
+            bm25_ranked = {
+                alias: (bm25_scores[rank], intent, rank)
+                for rank, (alias, _, intent) in enumerate(bm25_results)
+            }
+            dense_ranked = {
+                alias: (dense_scores[rank], rank)
+                for rank, (alias, _) in enumerate(dense_results)
+            }
 
         aliases = dict.fromkeys(
             [alias for alias, _, _ in bm25_results]
@@ -164,8 +195,8 @@ class HybridBM25Retriever:
         )
         fused = []
         for alias in aliases:
-            bm25_score, intent, bm25_position = bm25_ranked.get(alias, (0.0, "", limit))
-            dense_score, dense_position = dense_ranked.get(alias, (0.0, limit))
+            bm25_score, intent, bm25_position = bm25_ranked.get(alias, (0.0, "", fetch_limit))
+            dense_score, dense_position = dense_ranked.get(alias, (0.0, fetch_limit))
             score = weight * dense_score + (1 - weight) * bm25_score
             if weight == 0:
                 tie_break = bm25_position

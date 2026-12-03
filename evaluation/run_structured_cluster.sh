@@ -13,6 +13,7 @@ WORKERS="${WORKERS:-1}"
 OLLAMA_NUM_THREAD="${OLLAMA_NUM_THREAD:-$((THREADS / WORKERS))}"
 OLLAMA_URL="${OLLAMA_URL:-http://localhost:11434}"
 MODEL_TIMEOUT="${MODEL_TIMEOUT:-120}"
+CANDIDATE_COUNT="${CANDIDATE_COUNT:-5}"
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 ROOT_DIR="$(cd "$SCRIPT_DIR/.." && pwd)"
@@ -107,6 +108,7 @@ for MODEL in "${MODELS[@]}"; do
         --threads "$THREADS" \
         --num-thread "$OLLAMA_NUM_THREAD" \
         --workers "$WORKERS" \
+        --candidate-count "$CANDIDATE_COUNT" \
         "${LIMIT_ARGS[@]}" \
         --output "$OUT_JSON" \
         --markdown-output "$OUT_MD"

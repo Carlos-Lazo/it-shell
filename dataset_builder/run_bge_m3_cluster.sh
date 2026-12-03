@@ -8,14 +8,18 @@ set -euo pipefail
 THREADS="${1:-24}"
 BATCH_SIZE="${2:-32}"
 MODEL="${3:-BAAI/bge-m3}"
+REPRESENTATION="${4:-intent}"
+VECTOR_NAME="${5:-bge_m3_vectors.npz}"
+INDEX_DIR_NAME="${6:-bge-m3}"
+PARAPHRASE_FILES="${PARAPHRASE_FILES:-}"
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 
 # Directorios al mismo nivel que este script
 CORPUS_DIR="$SCRIPT_DIR/corpus"
 ARTIFACTS_DIR="$SCRIPT_DIR/artifacts"
-VECTORS_FILE="$ARTIFACTS_DIR/bge_m3_vectors.npz"
-INDEX_DIR="$ARTIFACTS_DIR/bge-m3"
+VECTORS_FILE="$ARTIFACTS_DIR/$VECTOR_NAME"
+INDEX_DIR="$ARTIFACTS_DIR/$INDEX_DIR_NAME"
 
 # Scripts al mismo nivel (con fallback por si se ejecuta dentro del repo original)
 if [ -f "$SCRIPT_DIR/generate_embeddings.py" ]; then
@@ -68,6 +72,7 @@ echo " Modelo:            $MODEL"
 echo " Directorio corpus: $CORPUS_DIR"
 echo " Vector salida:     $VECTORS_FILE"
 echo " Índice salida:     $INDEX_DIR"
+echo " Representación:    $REPRESENTATION"
 echo "===================================================================="
 
 START_TOTAL=$(date +%s)
@@ -76,13 +81,25 @@ START_TOTAL=$(date +%s)
 echo ""
 echo "[Paso 1/3] Generando embeddings con $MODEL..."
 START_STEP1=$(date +%s)
-"$PY" "$EMBEDDER_SCRIPT" \
-    --corpus "$CORPUS_DIR" \
-    --output "$ARTIFACTS_DIR" \
-    --vector-name "bge_m3_vectors.npz" \
-    --model "$MODEL" \
-    --batch-size "$BATCH_SIZE" \
+EMBEDDER_ARGS=(
+    --corpus "$CORPUS_DIR"
+    --output "$ARTIFACTS_DIR"
+    --vector-name "$VECTOR_NAME"
+    --model "$MODEL"
+    --batch-size "$BATCH_SIZE"
     --threads "$THREADS"
+    --representation "$REPRESENTATION"
+)
+if [ "$REPRESENTATION" = "command_intent_paraphrases" ]; then
+    if [ -z "$PARAPHRASE_FILES" ]; then
+        echo "ERROR: PARAPHRASE_FILES es obligatorio para la representación command_intent_paraphrases" >&2
+        exit 1
+    fi
+    EMBEDDER_ARGS+=(--paraphrases)
+    read -r -a PHRASE_PATHS <<< "$PARAPHRASE_FILES"
+    EMBEDDER_ARGS+=("${PHRASE_PATHS[@]}")
+fi
+"$PY" "$EMBEDDER_SCRIPT" "${EMBEDDER_ARGS[@]}"
 END_STEP1=$(date +%s)
 echo "✓ Paso 1 finalizado en $((END_STEP1 - START_STEP1)) segundos."
 

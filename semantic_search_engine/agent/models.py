@@ -36,6 +36,8 @@ class ReactAgentResult:
     fallback_reason: str | None = None
     model_call_count: int = 0
     candidate_aliases: list[str] = field(default_factory=list)
+    input_tokens: int | None = None
+    output_tokens: int | None = None
 
     def to_dict(self) -> dict[str, Any]:
         return {
@@ -55,4 +57,6 @@ class ReactAgentResult:
             "fallback_reason": self.fallback_reason,
             "model_call_count": self.model_call_count,
             "candidate_aliases": self.candidate_aliases,
+            "input_tokens": self.input_tokens,
+            "output_tokens": self.output_tokens,
         }

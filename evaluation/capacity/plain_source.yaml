@@ -520,6 +520,8 @@ categories:
   - capability_id: filesystem.import_capture_screen_image
     source_aliases:
     - filesystem:1256
+    - filesystem:1259
+    - filesystem:1262
     expected_function: Capturar una ventana visible del servidor X, toda la pantalla o una región rectangular y guardarla como imagen.
     required_inputs:
     - objetivo de captura (ventana, pantalla completa o región)
@@ -574,6 +576,7 @@ categories:
   - capability_id: networking.traceroute
     source_aliases:
     - networking:1473
+    - networking:1505
     expected_function: Rastrear la ruta que toman los paquetes hasta un host destino, mostrando cada salto
       intermedio.
     required_inputs:
@@ -600,6 +603,8 @@ categories:
   - capability_id: networking.nslookup
     source_aliases:
     - networking:952
+    - networking:510
+    - networking:253
     expected_function: Consultar servidores DNS para obtener información sobre nombres de dominio y direcciones
       IP.
     required_inputs:
@@ -626,6 +631,7 @@ categories:
   - capability_id: networking.who
     source_aliases:
     - networking:1598
+    - usergroup:1746
     expected_function: Mostrar información sobre las sesiones de usuarios actualmente registrados en el sistema, incluyendo direcciones cuando se solicite.
     required_inputs:
     - opciones de visualización (opcional)
@@ -886,6 +892,7 @@ categories:
   - capability_id: networking.hostname
     source_aliases:
     - networking:523
+    - misc:956
     expected_function: Mostrar o establecer el nombre del host del sistema.
     required_inputs:
     - nuevo nombre de host (opcional)
@@ -911,6 +918,9 @@ categories:
   - capability_id: networking.gold
     source_aliases:
     - networking:449
+    - security:864
+    - networking:1800
+    - networking:2004
     expected_function: Enlazar archivos objeto y bibliotecas para generar un archivo de salida, aplicando las opciones de enlace solicitadas.
     required_inputs:
     - archivos objeto o bibliotecas de entrada
@@ -1015,6 +1025,7 @@ categories:
   - capability_id: networking.strip
     source_aliases:
     - networking:1395
+    - networking:2135
     expected_function: Eliminar información de depuración y símbolos de archivos binarios.
     required_inputs:
     - ruta del archivo binario

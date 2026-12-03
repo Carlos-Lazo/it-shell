@@ -19,24 +19,30 @@ SYSTEM_PROMPT = """You generate search-query paraphrases from a corpus record's
 intent field. The user's message contains only the intent text.
 
 Return only a JSON object with this shape:
-{"phrases": ["...", "..."]}
+{"phrases_en": ["...", "..."], "phrases_es": ["...", "..."]}
 
-Rewrite the intent as 1 to 4 short, natural search queries a user could type
-to find that capability. The phrases must be semantic paraphrases of the intent,
-not commands, examples, or option values. Keep the same language as the intent
-and preserve its meaning. Do not add capabilities or details that the intent
-does not state. Return {"phrases": []} only if the intent is empty or has no
-understandable meaning. Never output executable shell commands."""
+For each language, provide one or two short, natural search queries a user
+could type to find that capability. The English phrases must be in English and
+the Spanish phrases in Spanish, regardless of the intent's language. Preserve
+the intent's meaning; do not add capabilities or details. The phrases must not be commands,
+examples, or option values. Never output executable shell commands."""
 RESPONSE_SCHEMA = {
     "type": "object",
     "properties": {
-        "phrases": {
+        "phrases_en": {
             "type": "array",
-            "maxItems": 4,
+            "minItems": 1,
+            "maxItems": 2,
+            "items": {"type": "string", "minLength": 1},
+        },
+        "phrases_es": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 2,
             "items": {"type": "string", "minLength": 1},
         }
     },
-    "required": ["phrases"],
+    "required": ["phrases_en", "phrases_es"],
     "additionalProperties": False,
 }
 
@@ -75,9 +81,12 @@ def load_records(corpus_file: Path) -> list[dict[str, str]]:
         if alias in aliases:
             raise ValueError(f"Alias duplicado en {corpus_file}: {alias}")
         aliases.add(alias)
+        intent = str(row.get("intent") or "").strip()
+        if not intent:
+            raise ValueError(f"Intent vacío para {alias} en {corpus_file}")
         records.append({
             "alias": alias,
-            "intent": str(row.get("intent") or ""),
+            "intent": intent,
         })
     return records
 
@@ -91,24 +100,37 @@ def parse_phrases(content: str, alias: str) -> list[str]:
             f"Ollama devolvió JSON inválido para {alias}: {preview!r}"
         ) from error
 
-    if not isinstance(response, dict) or set(response) != {"phrases"}:
+    if not isinstance(response, dict) or set(response) != {
+        "phrases_en",
+        "phrases_es",
+    }:
         raise ValueError(
-            f"Respuesta inválida para {alias}: se esperaba un objeto con la clave phrases"
+            f"Respuesta inválida para {alias}: se esperaban phrases_en y phrases_es"
         )
 
-    phrases = response["phrases"]
-    if not isinstance(phrases, list):
-        raise ValueError(f"Respuesta inválida para {alias}: phrases no es una lista")
-    if len(phrases) > 4:
-        raise ValueError(
-            f"Respuesta inválida para {alias}: devolvió {len(phrases)} frases; máximo 4"
-        )
-    if not all(isinstance(phrase, str) and phrase.strip() for phrase in phrases):
-        raise ValueError(
-            f"Respuesta inválida para {alias}: todas las frases deben ser textos no vacíos"
-        )
+    phrases: list[str] = []
+    for language in ("en", "es"):
+        language_phrases = response[f"phrases_{language}"]
+        if not isinstance(language_phrases, list):
+            raise ValueError(
+                f"Respuesta inválida para {alias}: phrases_{language} no es una lista"
+            )
+        if not 1 <= len(language_phrases) <= 2:
+            raise ValueError(
+                f"Respuesta inválida para {alias}: phrases_{language} debe incluir "
+                "una o dos frases"
+            )
+        if not all(
+            isinstance(phrase, str) and phrase.strip()
+            for phrase in language_phrases
+        ):
+            raise ValueError(
+                f"Respuesta inválida para {alias}: phrases_{language} debe contener "
+                "textos no vacíos"
+            )
+        phrases.extend(phrase.strip() for phrase in language_phrases)
 
-    return [phrase.strip() for phrase in phrases]
+    return phrases
 
 
 def generate_phrases(
@@ -185,7 +207,8 @@ def generate_phrases(
                                 "content": (
                                     "La respuesta anterior no cumplió el formato requerido. "
                                     "Inténtalo de nuevo: responde solo con un objeto JSON "
-                                    'con la clave "phrases" y hasta cuatro textos no vacíos.'
+                                    'con las claves "phrases_en" y "phrases_es", cada '
+                                    "una con uno o dos textos no vacíos en su idioma."
                                 ),
                             },
                         ])
@@ -197,8 +220,9 @@ def generate_phrases(
                 {
                     "role": "user",
                     "content": (
-                        'Responde solo con un objeto JSON válido con la clave "phrases" '
-                        "y hasta cuatro textos no vacíos."
+                        'Responde solo con un objeto JSON válido con las claves '
+                        '"phrases_en" y "phrases_es", cada una con uno o dos textos '
+                        "no vacíos en su idioma."
                     ),
                 },
             ])

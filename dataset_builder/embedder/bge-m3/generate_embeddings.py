@@ -4,6 +4,7 @@
 from __future__ import annotations
 
 import argparse
+import json
 import os
 from pathlib import Path
 import sys
@@ -49,6 +50,19 @@ def main() -> None:
         default=None,
         help="Dispositivo ('cuda', 'cpu', o auto-detectado si no se especifica)",
     )
+    parser.add_argument(
+        "--representation",
+        choices=("intent", "command_intent", "command_intent_paraphrases"),
+        default="intent",
+        help="Contenido usado para generar cada vector",
+    )
+    parser.add_argument(
+        "--paraphrases",
+        type=Path,
+        nargs="*",
+        default=[],
+        help="Uno o varios JSON alias -> lista de paráfrasis",
+    )
 
     args = parser.parse_args()
 
@@ -71,8 +85,60 @@ def main() -> None:
 
     print(f"[Embedder BGE-M3] Cargando corpus desde: {args.corpus}")
     documents = load_corpus(args.corpus)
-    intents = [document.text_for_embedding() for document in documents]
+    phrase_mapping: dict[str, list[str]] = {}
+    if args.representation == "command_intent_paraphrases":
+        if not args.paraphrases:
+            parser.error(
+                "--paraphrases es obligatorio con "
+                "--representation command_intent_paraphrases"
+            )
+        for path in args.paraphrases:
+            with path.open(encoding="utf-8") as file:
+                payload = json.load(file)
+            if not isinstance(payload, dict):
+                raise ValueError(f"{path}: se esperaba un objeto JSON alias -> frases")
+            for alias, phrases in payload.items():
+                if not isinstance(alias, str) or not isinstance(phrases, list):
+                    raise ValueError(f"{path}: formato inválido")
+                normalized = [
+                    str(phrase).strip()
+                    for phrase in phrases
+                    if isinstance(phrase, str) and str(phrase).strip()
+                ]
+                phrase_mapping.setdefault(alias, [])
+                for phrase in normalized:
+                    if phrase not in phrase_mapping[alias]:
+                        phrase_mapping[alias].append(phrase)
+
+    known_aliases = {document.record_id for document in documents}
+    unknown_aliases = set(phrase_mapping) - known_aliases
+    if unknown_aliases:
+        raise ValueError(
+            "Paráfrasis para aliases no presentes en el corpus: "
+            + ", ".join(sorted(unknown_aliases))
+        )
+    if args.representation == "command_intent_paraphrases":
+        missing_aliases = known_aliases - set(phrase_mapping)
+        if missing_aliases:
+            raise ValueError(
+                "Faltan paráfrasis para aliases: "
+                + ", ".join(sorted(missing_aliases))
+            )
+
+    texts: list[str] = []
+    for document in documents:
+        if args.representation == "intent":
+            text = document.text_for_embedding()
+        else:
+            parts = [document.command.strip(), document.intent.strip()]
+            if args.representation == "command_intent_paraphrases":
+                parts.extend(phrase_mapping[document.record_id])
+            text = " ".join(part for part in parts if part)
+        texts.append(text)
     print(f"[Embedder BGE-M3] Total de documentos cargados: {len(documents)}")
+    print(
+        f"[Embedder BGE-M3] Representación: {args.representation}"
+    )
 
     print(f"[Embedder BGE-M3] Cargando modelo: {args.model} en dispositivo: {device}")
     started_model = time.perf_counter()
@@ -80,17 +146,17 @@ def main() -> None:
     model_load_s = time.perf_counter() - started_model
     print(f"[Embedder BGE-M3] Modelo cargado en {model_load_s:.2f}s (dim={model.get_sentence_embedding_dimension()}).")
 
-    print(f"[Embedder BGE-M3] Codificando {len(intents)} intents (batch_size={args.batch_size})...")
+    print(f"[Embedder BGE-M3] Codificando {len(texts)} textos (batch_size={args.batch_size})...")
     started_encode = time.perf_counter()
     vectors = model.encode(
-        intents,
+        texts,
         batch_size=args.batch_size,
         convert_to_numpy=True,
         normalize_embeddings=True,
         show_progress_bar=True,
     ).astype(np.float32)
     encode_s = time.perf_counter() - started_encode
-    print(f"[Embedder BGE-M3] Codificación completada en {encode_s:.2f}s ({len(intents)/max(encode_s, 0.001):.1f} docs/s).")
+    print(f"[Embedder BGE-M3] Codificación completada en {encode_s:.2f}s ({len(texts)/max(encode_s, 0.001):.1f} docs/s).")
 
     args.output.mkdir(parents=True, exist_ok=True)
     aliases = np.asarray([document.record_id for document in documents], dtype=str)

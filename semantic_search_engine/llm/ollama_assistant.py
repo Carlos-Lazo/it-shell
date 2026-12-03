@@ -167,7 +167,7 @@ class OllamaAssistant:
         model: str = DEFAULT_MODEL,
         base_url: str = DEFAULT_OLLAMA_URL,
         timeout: float = 45.0,
-        retries: int = 1,
+        retries: int = 2,
     ) -> None:
         self.model = model
         self.base_url = base_url.rstrip("/")

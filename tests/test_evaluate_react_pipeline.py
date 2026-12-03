@@ -49,6 +49,8 @@ class TestEvaluateReactPipeline(unittest.TestCase):
                 "sandbox_execution_latency_s": 0.1,
                 "end_to_end_latency_s": 1.6,
                 "fallback_reason": None,
+                "input_tokens": 10,
+                "output_tokens": 3,
             },
             {
                 "selected_command_correct": False,
@@ -63,9 +65,11 @@ class TestEvaluateReactPipeline(unittest.TestCase):
                 "sandbox_execution_latency_s": 0.5,
                 "end_to_end_latency_s": 1.0,
                 "fallback_reason": "invalid_json",
+                "input_tokens": 20,
+                "output_tokens": 4,
             },
         ]
-        metrics = compute_metrics(records)
+        metrics = compute_metrics(records, 1.0, 2.0)
         self.assertEqual(metrics["queries"], 2)
         self.assertEqual(metrics["correct_selections"], 1)
         self.assertEqual(metrics["accuracy"], 0.5)
@@ -87,6 +91,9 @@ class TestEvaluateReactPipeline(unittest.TestCase):
         self.assertEqual(metrics["avg_latency_s"], 1.0)
         self.assertEqual(metrics["avg_sandbox_execution_latency_s"], 0.3)
         self.assertEqual(metrics["avg_end_to_end_latency_s"], 1.3)
+        self.assertEqual(metrics["input_tokens_total"], 30)
+        self.assertEqual(metrics["output_tokens_total"], 7)
+        self.assertEqual(metrics["estimated_cost_usd"], 0.000044)
 
     def test_evaluate_query_correct_selection(self) -> None:
         mock_agent = MagicMock()
@@ -100,6 +107,8 @@ class TestEvaluateReactPipeline(unittest.TestCase):
             model_selection_valid=True,
             model_call_count=1,
             candidate_aliases=["filesystem:1871"],
+            input_tokens=110,
+            output_tokens=9,
         )
 
         mock_resolver = MagicMock()
@@ -119,11 +128,14 @@ class TestEvaluateReactPipeline(unittest.TestCase):
         rec = evaluate_query(query_item, mock_agent, mock_resolver)
         self.assertTrue(rec["selected_command_correct"])
         self.assertTrue(rec["proposed_command_correct"])
+        self.assertTrue(rec["retrieval_hit"])
         self.assertEqual(rec["selected_base_command"], "mkdir")
         self.assertTrue(rec["structured_response_valid"])
         self.assertTrue(rec["model_selection_valid"])
         self.assertFalse(rec["final_command_sandbox_attempted"])
         self.assertFalse(rec["fallback_used"])
+        self.assertEqual(rec["input_tokens"], 110)
+        self.assertEqual(rec["output_tokens"], 9)
 
     def test_evaluate_query_runs_final_proposal_and_records_exit_status(self) -> None:
         mock_agent = MagicMock()
@@ -185,12 +197,19 @@ class TestEvaluateReactPipeline(unittest.TestCase):
                     "latency_s": 1.2,
                     "sandbox_execution_latency_s": 0.1,
                     "end_to_end_latency_s": 1.3,
+                    "input_tokens": 15,
+                    "output_tokens": 5,
                 }
-            ]
+            ],
+            1.0,
+            2.0,
         )
         report_data = {
             "metadata": {
                 "model": "qwen2.5:1.5b",
+                "provider": "ollama",
+                "input_price_per_million_usd": 1.0,
+                "output_price_per_million_usd": 2.0,
                 "mock_mode": True,
                 "evaluated_at": "2026-11-20T12:00:00Z",
                 "total_queries": 2,
@@ -219,6 +238,8 @@ class TestEvaluateReactPipeline(unittest.TestCase):
         self.assertIn("Acierto del modelo, selecciones válidas sin fallback", md)
         self.assertIn("Respuesta JSON estructuralmente válida", md)
         self.assertIn("100.0%", md)
+        self.assertIn("Tokens entrada / salida", md)
+        self.assertIn("Costo API estimado", md)
 
     def test_thread_safe_wrappers_and_configure_cpu_threads(self) -> None:
         import threading
