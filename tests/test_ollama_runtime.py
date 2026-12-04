@@ -5,7 +5,7 @@ from pathlib import Path
 import tarfile
 import tempfile
 import unittest
-from urllib.error import URLError
+from urllib.error import HTTPError, URLError
 from unittest.mock import MagicMock, patch
 
 from evaluation.ollama.ollama_runtime import (
@@ -50,6 +50,31 @@ class OllamaRuntimeTests(unittest.TestCase):
                 request.full_url,
                 "https://ollama.com/download/ollama-linux-amd64.tgz",
             )
+
+    def test_html_http_errors_are_reported_without_dumping_the_page(self):
+        body = b"<html><body>" + b"proxy failure " * 1000 + b"</body></html>"
+        error = HTTPError(
+            "https://ollama.com/download/ollama-linux-amd64.tgz",
+            403,
+            "Forbidden",
+            {"Content-Type": "text/html"},
+            io.BytesIO(body),
+        )
+        with (
+            tempfile.TemporaryDirectory() as temporary_directory,
+            patch(
+                "evaluation.ollama.ollama_runtime.urlopen",
+                side_effect=error,
+            ),
+        ):
+            with self.assertRaisesRegex(RuntimeError, "HTTP 403") as caught:
+                download_ollama(Path(temporary_directory), machine="x86_64")
+
+        message = str(caught.exception)
+        self.assertIn("text/html", message)
+        self.assertIn("se omitió el cuerpo", message)
+        self.assertNotIn("<html>", message)
+        self.assertLess(len(message), 300)
 
     def test_archive_rejects_paths_outside_extraction_directory(self):
         archive = _archive_with_file("../outside", b"unsafe")

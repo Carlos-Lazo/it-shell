@@ -22,6 +22,23 @@ STARTUP_TIMEOUT_SECONDS = 90
 REQUEST_TIMEOUT_SECONDS = 600
 
 
+def _http_error_summary(error: HTTPError) -> str:
+    content_type = (
+        error.headers.get("Content-Type", "desconocido")
+        if error.headers is not None
+        else "desconocido"
+    )
+    body = error.read(512).decode("utf-8", errors="replace")
+    if "html" in content_type.lower() or "<html" in body.lower():
+        detail = "el servidor devolvió HTML; se omitió el cuerpo de la página"
+    else:
+        excerpt = " ".join(body.split())[:240]
+        detail = f"respuesta: {excerpt}" if excerpt else "sin cuerpo de respuesta"
+    return (
+        f"HTTP {error.code} ({content_type}) en {error.geturl()}: {detail}"
+    )
+
+
 def default_runtime_dir() -> Path:
     cache_root = Path(os.environ.get("XDG_CACHE_HOME", Path.home() / ".cache"))
     return cache_root / "it-shell" / "ollama"
@@ -85,9 +102,8 @@ def download_ollama(runtime_dir: Path, machine: str | None = None) -> Path:
             ) as response:
                 _extract_archive(response, staging_dir)
         except HTTPError as error:
-            detail = error.read().decode("utf-8", errors="replace")
             raise RuntimeError(
-                f"No se pudo descargar Ollama (HTTP {error.code}): {detail}"
+                f"No se pudo descargar Ollama: {_http_error_summary(error)}"
             ) from error
         except (TimeoutError, URLError) as error:
             raise RuntimeError(
@@ -208,9 +224,8 @@ def _pull_model(base_url: str, model: str) -> None:
                     if progress is not None:
                         last_progress = progress
     except HTTPError as error:
-        detail = error.read().decode("utf-8", errors="replace")
         raise RuntimeError(
-            f"Ollama respondió HTTP {error.code} al descargar {model}: {detail}"
+            f"No se pudo descargar {model}: {_http_error_summary(error)}"
         ) from error
     except (TimeoutError, URLError) as error:
         raise RuntimeError(f"Falló la descarga del modelo {model}: {error}") from error

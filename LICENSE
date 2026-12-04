@@ -1,0 +1,11 @@
+SPDX-License-Identifier: GPL-3.0-or-later
+
+Original software code in this project is licensed under the GNU General Public
+License, version 3 or (at your option) any later version. The complete license
+text is included in `COPYING` and is available at:
+
+https://www.gnu.org/licenses/gpl-3.0.txt
+
+This license grant does not cover the corpus, indexes, or other third-party
+materials. See dataset_builder/corpus/DATASET-LICENSE.md and
+dataset_builder/corpus/sources.csv.

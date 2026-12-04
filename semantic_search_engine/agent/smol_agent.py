@@ -4,16 +4,19 @@ from __future__ import annotations
 
 import json
 import logging
-from urllib.parse import quote
 from typing import Any
-from urllib.request import Request, urlopen
 
-from semantic_search_engine.agent.models import ReactAgentResult
+from semantic_search_engine.agent.models import AgentStepLog, ReactAgentResult
+from semantic_search_engine.agent.providers import (
+    ModelResponse,
+    StructuredModelProvider,
+    create_model_provider,
+)
 from semantic_search_engine.sandbox.runner import SandboxRunner
 
 logger = logging.getLogger(__name__)
 
-PROTOCOL_VERSION = 7
+PROTOCOL_VERSION = 8
 CANDIDATE_COUNT = 5
 SYSTEM_PROMPT = """You are a Linux CLI expert. Your only job is to pick the best command for the user's request from a numbered list of candidates retrieved from Debian man pages.
 
@@ -36,36 +39,42 @@ class ReactCommandAgent:
         command_resolver: Any,
         sandbox: SandboxRunner | None = None,
         model_id: str = "qwen2.5:1.5b",
-        api_base: str = "http://localhost:11434/v1",
-        api_key: str = "ollama",
+        api_base: str | None = "http://localhost:11434/v1",
+        api_key: str | None = None,
         timeout: float = 30.0,
         num_thread: int | None = None,
         candidate_count: int = CANDIDATE_COUNT,
         provider: str = "ollama",
         gemini_api_key: str | None = None,
+        provider_client: StructuredModelProvider | None = None,
     ):
-        if provider not in {"ollama", "gemini"}:
-            raise ValueError(f"Unsupported model provider: {provider}")
-        if provider == "gemini" and not gemini_api_key:
-            raise ValueError("GEMINI_API_KEY is required for the Gemini provider")
         self.retriever = retriever
         self.command_resolver = command_resolver
         self.sandbox = sandbox
         self.model_id = model_id
-        self.api_base = api_base.removesuffix("/v1").rstrip("/")
+        self.api_base = api_base
         self.timeout = timeout
         self.num_thread = num_thread
         self.candidate_count = candidate_count
-        self.provider = provider
-        self.gemini_api_key = gemini_api_key
+        self.model_provider = provider_client or create_model_provider(
+            provider,
+            model_id=model_id,
+            api_base=api_base,
+            api_key=api_key if api_key is not None else gemini_api_key,
+            timeout=timeout,
+            num_thread=num_thread,
+        )
+        self.provider = self.model_provider.provider_name
+        self.model_id = getattr(self.model_provider, "model_id", model_id)
         self.input_tokens: int | None = None
         self.output_tokens: int | None = None
+        self.raw_model_response: str | None = None
 
     def _request_selection(
         self,
         query: str,
         candidates: list[dict[str, Any]],
-    ) -> str:
+    ) -> ModelResponse:
         user_content = json.dumps(
             {"query": query, "candidates": candidates},
             ensure_ascii=False,
@@ -81,117 +90,26 @@ class ReactCommandAgent:
         }
         self.input_tokens = None
         self.output_tokens = None
-        if self.provider == "gemini":
-            gemini_schema = {
-                "type": "object",
-                "properties": {
-                    "selected_index": {"type": "integer"},
-                    "explanation": {"type": "string"},
-                },
-                "required": ["selected_index", "explanation"],
-                "additionalProperties": False,
-            }
-            gemini_prompt = SYSTEM_PROMPT.replace(
-                "or null if none fits",
-                "or 0 if none fits",
-            )
-            request = Request(
-                "https://generativelanguage.googleapis.com/v1beta/models/"
-                f"{quote(self.model_id, safe='')}:generateContent",
-                data=json.dumps(
-                    {
-                        "systemInstruction": {
-                            "parts": [{"text": gemini_prompt}]
-                        },
-                        "contents": [
-                            {"role": "user", "parts": [{"text": user_content}]}
-                        ],
-                        "generationConfig": {
-                            "temperature": 0,
-                            "maxOutputTokens": 128,
-                            "responseMimeType": "application/json",
-                            "responseJsonSchema": gemini_schema,
-                        },
-                    }
-                ).encode("utf-8"),
-                headers={
-                    "Content-Type": "application/json",
-                    "x-goog-api-key": self.gemini_api_key or "",
-                },
-                method="POST",
-            )
-            with urlopen(request, timeout=self.timeout) as response:
-                payload = json.load(response)
-            response_candidates = payload.get("candidates")
-            if not isinstance(response_candidates, list) or not response_candidates:
-                raise ValueError("Gemini response did not contain candidates")
-            content = response_candidates[0].get("content", {})
-            parts = content.get("parts", []) if isinstance(content, dict) else []
-            text = next(
-                (
-                    part.get("text")
-                    for part in parts
-                    if isinstance(part, dict) and isinstance(part.get("text"), str)
-                ),
-                None,
-            )
-            if not isinstance(text, str):
-                raise ValueError("Gemini response did not contain text")
-            usage = payload.get("usageMetadata", {})
-            if isinstance(usage, dict):
-                input_tokens = usage.get("promptTokenCount")
-                output_tokens = usage.get("candidatesTokenCount", 0)
-                thinking_tokens = usage.get("thoughtsTokenCount", 0)
-                self.input_tokens = (
-                    input_tokens if isinstance(input_tokens, int) else None
-                )
-                self.output_tokens = (
-                    output_tokens + thinking_tokens
-                    if isinstance(output_tokens, int)
-                    and isinstance(thinking_tokens, int)
-                    else None
-                )
-            return text
-
-        options: dict[str, Any] = {"temperature": 0, "num_predict": 128}
-        if self.num_thread is not None:
-            options["num_thread"] = self.num_thread
-        request = Request(
-            f"{self.api_base}/api/chat",
-            data=json.dumps(
-                {
-                    "model": self.model_id,
-                    "messages": [
-                        {"role": "system", "content": SYSTEM_PROMPT},
-                        {"role": "user", "content": user_content},
-                    ],
-                    "format": selection_schema,
-                    "stream": False,
-                    "options": options,
-                }
-            ).encode("utf-8"),
-            headers={"Content-Type": "application/json"},
-            method="POST",
+        response = self.model_provider.generate_json(
+            system_prompt=SYSTEM_PROMPT,
+            user_content=user_content,
+            response_schema=selection_schema,
         )
-        with urlopen(request, timeout=self.timeout) as response:
-            payload = json.load(response)
-        content = payload.get("message", {}).get("content")
-        if not isinstance(content, str):
-            raise ValueError("Ollama response did not contain message.content text")
-        input_tokens = payload.get("prompt_eval_count")
-        output_tokens = payload.get("eval_count")
-        self.input_tokens = input_tokens if isinstance(input_tokens, int) else None
-        self.output_tokens = output_tokens if isinstance(output_tokens, int) else None
-        return content
+        self.input_tokens = response.input_tokens
+        self.output_tokens = response.output_tokens
+        self.raw_model_response = response.text
+        return response
 
     def run(self, query: str) -> ReactAgentResult:
         self.input_tokens = None
         self.output_tokens = None
+        self.raw_model_response = None
+        step_logs: list[AgentStepLog] = []
         try:
             hits = self.retriever.retrieve(query, top_k=self.candidate_count)
         except Exception as exc:
             logger.warning("Candidate retrieval failed: %s", exc)
-            return self._fallback([], "retrieval_failed", str(exc))
+            return self._fallback([], "retrieval_failed", str(exc), step_logs=step_logs)
 
         candidates: list[dict[str, Any]] = []
         documents: dict[str, Any] = {}
@@ -218,13 +136,27 @@ class ReactCommandAgent:
                 candidates.append(candidate)
         except Exception as exc:
             logger.warning("Candidate resolution failed: %s", exc)
-            return self._fallback(candidates, "candidate_resolution_failed", str(exc))
+            return self._fallback(
+                candidates,
+                "candidate_resolution_failed",
+                str(exc),
+                step_logs=step_logs,
+            )
 
+        step_logs.append(
+            AgentStepLog(
+                step_number=1,
+                thought=None,
+                tool_name="retrieve_candidates",
+                tool_input={"query": query, "top_k": self.candidate_count},
+                observation=json.dumps(candidates, ensure_ascii=False),
+            )
+        )
         if not candidates:
-            return self._fallback([], "no_candidates", None)
+            return self._fallback([], "no_candidates", None, step_logs=step_logs)
 
         try:
-            content = self._request_selection(query, candidates)
+            response = self._request_selection(query, candidates)
         except Exception as exc:
             logger.warning("%s selection request failed: %s", self.provider, exc)
             return self._fallback(
@@ -232,17 +164,41 @@ class ReactCommandAgent:
                 f"{self.provider}_request_failed",
                 str(exc),
                 model_call=True,
+                provider_request_count=getattr(exc, "attempt_count", 1),
+                step_logs=step_logs,
             )
 
+        content = response.text
+        used_model_id = response.model_id or self.model_id
+        step_logs.append(
+            AgentStepLog(
+                step_number=2,
+                thought=None,
+                tool_name=f"model:{self.provider}",
+                tool_input={
+                    "model_id": used_model_id,
+                    "candidate_count": len(candidates),
+                },
+                observation=content,
+            )
+        )
         try:
             selection = json.loads(content)
         except json.JSONDecodeError as exc:
-            return self._fallback(candidates, "invalid_json", str(exc), model_call=True)
+            return self._fallback(
+                candidates,
+                "invalid_json",
+                str(exc),
+                model_call=True,
+                model_id=used_model_id,
+                provider_request_count=response.provider_request_count,
+                step_logs=step_logs,
+            )
 
         selected_index = (
             selection.get("selected_index") if isinstance(selection, dict) else None
         )
-        if self.provider == "gemini" and selected_index == 0:
+        if selected_index == self.model_provider.abstention_value:
             selected_index = None
         valid_index_type = selected_index is None or (
             isinstance(selected_index, int) and not isinstance(selected_index, bool)
@@ -260,6 +216,9 @@ class ReactCommandAgent:
                 "Expected only selected_index (integer or null) and explanation (string)",
                 model_call=True,
                 response_valid=False,
+                model_id=used_model_id,
+                provider_request_count=response.provider_request_count,
+                step_logs=step_logs,
             )
 
         if selected_index is None:
@@ -269,6 +228,9 @@ class ReactCommandAgent:
                 "The model returned no selected candidate",
                 model_call=True,
                 response_valid=True,
+                model_id=used_model_id,
+                provider_request_count=response.provider_request_count,
+                step_logs=step_logs,
             )
         if selected_index < 1 or selected_index > len(candidates):
             return self._fallback(
@@ -277,8 +239,20 @@ class ReactCommandAgent:
                 f"Selected index out of range [1..{len(candidates)}]: {selected_index}",
                 model_call=True,
                 response_valid=True,
+                model_id=used_model_id,
+                provider_request_count=response.provider_request_count,
+                step_logs=step_logs,
             )
 
+        step_logs.append(
+            AgentStepLog(
+                step_number=3,
+                thought=None,
+                tool_name="validate_selection",
+                tool_input={"selected_index": selected_index},
+                observation="selected candidate index is valid",
+            )
+        )
         selected_alias = candidates[selected_index - 1]["alias"]
         doc = documents[selected_alias]
         command = str(getattr(doc, "command", selected_alias))
@@ -286,12 +260,18 @@ class ReactCommandAgent:
             proposed_command=command,
             selected_alias=selected_alias,
             explanation=selection["explanation"].strip(),
-            steps_taken=0,
+            steps_taken=len(step_logs),
             fallback_used=False,
             structured_response_valid=True,
             model_selection_valid=True,
             model_call_count=1,
             candidate_aliases=list(documents),
+            candidate_details=candidates,
+            model_provider=self.provider,
+            model_id=used_model_id,
+            provider_request_count=response.provider_request_count,
+            raw_model_response=content,
+            step_logs=step_logs,
             input_tokens=self.input_tokens,
             output_tokens=self.output_tokens,
         )
@@ -305,6 +285,9 @@ class ReactCommandAgent:
         model_call: bool = False,
         response_valid: bool = False,
         selection_valid: bool = False,
+        model_id: str | None = None,
+        provider_request_count: int = 0,
+        step_logs: list[AgentStepLog] | None = None,
     ) -> ReactAgentResult:
         if candidates:
             alias = candidates[0]["alias"]
@@ -319,14 +302,20 @@ class ReactCommandAgent:
             proposed_command=command,
             selected_alias=alias,
             explanation=explanation,
-            steps_taken=0,
+            steps_taken=len(step_logs or []),
             fallback_used=True,
             error=error,
+            step_logs=step_logs or [],
             structured_response_valid=response_valid,
             model_selection_valid=selection_valid,
             fallback_reason=reason,
             model_call_count=int(model_call),
             candidate_aliases=[candidate["alias"] for candidate in candidates],
+            candidate_details=candidates,
+            model_provider=self.provider,
+            model_id=model_id,
+            provider_request_count=provider_request_count,
+            raw_model_response=self.raw_model_response,
             input_tokens=self.input_tokens,
             output_tokens=self.output_tokens,
         )

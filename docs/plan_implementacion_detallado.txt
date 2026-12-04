@@ -212,24 +212,33 @@ FASE 7: EMPAQUETADO, OPTIMIZACIÓN Y DOCUMENTACIÓN FINAL
 Objetivo:
 Cerrar el producto como una solución instalable, medible y lista para entrega académica/profesional.
 
+Estado actual: PARCIAL. El motor Python, los entry points CLI/MCP, el lockfile,
+la guía de instalación y workflows de CI/release están definidos. El release
+completo no está habilitado: no se verificó la redistribución de ninguna de las
+14 categorías de datos. El perfilado de RAM/ONNX y la validación exacta de IDs
+del índice BM25 también siguen pendientes.
+
 Tareas:
 7.1. Empaquetado Estándar:
-     - Crear `pyproject.toml` en la raíz del repositorio para permitir instalación limpia:
-       `pip install -e .`
-     - Generar el comando de consola directo `it-shell` que invoque la CLI.
+     - `pyproject.toml` y `uv.lock` permiten instalación reproducible:
+       `uv sync --locked`.
+     - Los entry points `it-shell` e `it-shell-mcp` invocan la CLI y servidor.
+     - El `.deb` de datos y el workflow de release exigen auditoría estricta;
+       fallan mientras haya fuentes sin clearance.
 
 7.2. Perfilado de Recursos:
      - Medir consumo de RAM en frío y durante inferencia.
      - Evaluar la viabilidad de exportar el Cross-Encoder a ONNX Runtime si la latencia en CPU lo amerita.
 
 7.3. Documentación y Entrega:
-     - Actualizar `README.md` principal con guía de inicio rápido, arquitectura, ejemplos de CLI y MCP.
-     - Elaborar reporte comparativo final: Baseline v1.0 vs Versión Final.
+     - README, documentación de corpus, estrategia de distribución e
+       interpretación de métricas están actualizados.
+     - Las conclusiones de Fase 2 conservan FAISS denso como predeterminado;
+       el juez funcional piloto no se presenta como métrica validada.
 
 Entregables:
-- `pyproject.toml` funcional.
-- Binario CLI `it-shell`.
-- Informe técnico final de rendimiento y comparativa contra el baseline.
+- `pyproject.toml`, `uv.lock`, entry points y workflows de CI/release.
+- Release de datos pendiente de autorización de fuentes; Agensi continúa en pausa.
 
 ======================================================================
 3. CRONOGRAMA DE EJECUCIÓN RECOMENDADO

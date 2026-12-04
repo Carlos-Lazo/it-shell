@@ -1,8 +1,17 @@
-# Plan de Refinamiento Final: Arquitectura ReAct con smolagents y Verificación en Sandbox
+# Plan de Refinamiento Final: Selección estructurada y Verificación en Sandbox
 
-**Fecha:** 2026-11-20  
-**Estado:** Fases 1–2 implementadas; protocolo de selección v5 implementado; piloto y benchmark comparativo v5 pendientes
-**Línea base actual:** BGE-M3 (FAISS 1024-d) + Reglas / Ollama experimental (54,9% acierto en selección vs 39,3% reglas)
+**Actualizado:** 2026-12-03
+**Estado:** Evaluación estructurada completa para Qwen 3B; cierre limitado a este modelo y retrieval denso
+**Línea base de cierre:** BGE-M3 denso, Top-10 + selección JSON estructurada de `qwen2.5:3b`
+
+> **Cierre en progreso:** Qwen 3B denso es la línea base local ya medida, no la
+> evaluación final del producto. Antes de cerrar se construirá una evaluación
+> funcional guiada por trazas y criterios específicos de cada tarea, se
+> generalizará la integración de proveedores externos y se correrá Gemini en
+> vivo con el mismo retrieval y protocolo. La comparación completa de los dos
+> modelos 1.5B y la generación de paráfrasis siguen fuera del alcance. El
+> prototipo ReAct con tool-calling descrito originalmente abajo es histórico;
+> la evaluación estructurada actual es de un turno.
 
 ---
 
@@ -156,35 +165,31 @@ bwrap \
    - Las respuestas finales sin el campo obligatorio `Comando:` se rechazan.
    - La ejecución de la tool se registra separada de la ejecución final que
      hace el evaluador.
-3. **Fase 3: Evaluación de selección de comandos — protocolo v4 ejecutado; protocolo v5 listo para piloto**
-   - Se comparan `qwen2.5:1.5b` y `qwen2.5-coder:1.5b` sobre las 122 consultas
-     revisadas (86 development y 36 test).
-   - El evaluador registra exactitud del comando seleccionado y propuesto,
-     fallbacks, pasos, latencias, resultados de sandbox y hashes de
-     procedencia. Los checkpoints permiten reanudar una ejecución compatible.
-   - Qwen obtuvo 58/122 (47,5 %) de acierto y 13/36 (36,1 %) en test; Coder,
-     56/122 (45,9 %) y 12/36 (33,3 %) en test. Los fallbacks fueron 115/122
-     (94,3 %) y 120/122 (98,4 %), respectivamente.
-   - Los logs muestran fallos reiterados al generar llamadas de herramienta
-     compatibles: nombres no disponibles, argumentos fuera del esquema y JSON
-     malformado. Por ello, la exactitud total está dominada por el fallback
-     BGE Top-1 y no mide limpiamente la capacidad ReAct del modelo.
-   - El protocolo v4 queda como evidencia histórica: sus informes completos
-     están en `evaluation/capacity/react_1_5b_report.md` y
-     `evaluation/capacity/react_coder_1_5b_report.md`.
-   - El protocolo v5 elimina el tool-calling libre: Python obtiene Top-5,
-     Ollama realiza una selección JSON de un turno y el programa valida el
-     alias contra los candidatos. El comando canónico se carga del corpus.
-   - Pendiente: ejecutar el piloto de 12 consultas por modelo y revisar
-     respuestas válidas/fallbacks antes de correr las 122 consultas. Los
-     comandos están en `evaluation/README.md`.
-   - No se mide cumplimiento funcional de criterios en lenguaje natural; no
-     comparar esa medida con las métricas de retrieval previas.
-4. **Fase 4: Consolidación e Informe Final — pendiente**
-   - Validar el protocolo v5 con el piloto y correr ambas evaluaciones completas.
-   - Comparar exactitud condicionada a selección válida del modelo contra la
-     exactitud del fallback, además del resultado combinado.
-   - Añadir fixtures/aserciones funcionales para criterios de aceptación; el
-     exit code de sandbox no prueba que la intención se haya cumplido.
-   - Documentar conclusiones finales tras una ejecución reproducible del
-     protocolo corregido.
+3. **Fase 3: Evaluación estructurada — completada para Qwen 3B**
+   - La corrida densa completa evaluó 122 consultas con Top-10:
+     73/122 correctas (59,8 %), 19/36 en test (52,8 %), JSON válido en
+     119/122 (97,5 %), 3 fallbacks y latencia media de 85,65 s/query.
+   - El experimento híbrido RRF obtuvo 55/86 (63,9 %) en development y
+     17/36 (47,2 %) en test; combinado, 72/122 (59,0 %). No supera la línea
+     densa en el resultado total ni en test, por lo que FAISS denso se conserva.
+   - Los pilotos de 12 consultas para los modelos 1.5B son exploratorios y no
+     se presentan como una comparación completa.
+   - Los informes son `evaluation/capacity/structured_qwen_3b_no_sandbox_full.md`,
+     `evaluation/capacity/structured_qwen_3b_hybrid_rrf_development_local.md`
+     y `evaluation/capacity/structured_qwen_3b_hybrid_rrf_test_local.md`.
+4. **Fase 4: Evaluación funcional y consolidación — en progreso**
+   - El informe registra una comparación reproducible de dense vs. RRF y
+     conserva las métricas de selección contra las etiquetas actuales; estas
+     no descartan alternativas funcionalmente equivalentes no anotadas.
+   - Se está construyendo una traza por tarea con criterios de aceptación,
+     candidatos, respuesta del proveedor, validaciones y resultados observables.
+   - Un juez de modelo emitirá una valoración por criterio; sus resultados se
+     calibrarán con revisión humana y no se tratarán como verdad de referencia.
+   - La integración se generalizará mediante adaptadores para proveedores
+     externos; el siguiente benchmark en vivo usará Gemini con el mismo
+     retrieval y protocolo que la línea base local.
+   - Las paráfrasis no son requisito inmediato: el RRF end-to-end no mejoró la
+     selección final, aunque BM25 con paráfrasis mostró señal en una muestra
+     exploratoria.
+   - La verificación funcional no se reduce a `exit code 0`; se requieren
+     criterios y, cuando se pueda, fixtures con efectos esperados.

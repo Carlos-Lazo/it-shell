@@ -1,7 +1,7 @@
 # IT SHELL — PLAN DE FORMALIZACIÓN Y DISTRIBUCIÓN DEL CORPUS
 Versión: 1.0  
 Fecha: 2026-10-29  
-Estado: Planificación previa a Fase 7 (Empaquetado y Distribución)  
+Estado: Bloqueado para distribución: licencias y procedencia por registro no demostradas
 Corpus objetivo: 14 archivos YAML (30.287 documentos estructurados en `dataset_builder/corpus/`)
 
 ======================================================================
@@ -18,12 +18,12 @@ Estado actual del corpus y artefactos:
    - 14 archivos YAML en `dataset_builder/corpus/` con 30.287 comandos.
    - Cada documento contiene `category`, `id`, `command`, `intent` y opcionalmente `example`.
 2. Procedencia histórica:
-   - Recolección distribuida en `dataset_builder/webcrawling/` (Debian 12 man pages, Docker docs, Git docs, Linux man-pages).
+   - El generador Debian consulta páginas man locales; Docker conserva URLs por página; el generador Git usa descripciones sin URLs/licencias.
+   - No se demostró que Linux man-pages haya contribuido a los 14 YAML actuales.
    - Clasificación funcional con clasificador léxico TF-IDF en Go (`dataset_builder/classifier/`).
 3. Bloqueos para distribución:
-   - Git excluye todos los `.yaml` por regla en `.gitignore` (`*.yaml`), por lo que el corpus no viaja en el clone estándar.
-   - Los artefactos derivados (`index.faiss` de ~73 MB y `aliases.npy` de ~2.7 MB) están igualmente excluidos.
-   - No existe un archivo consolidado de licencias (`LICENSES/`, `NOTICE`, `sources.csv`) que certifique los derechos de redistribución de los textos extraídos.
+   - El corpus YAML, `index.faiss` y `aliases.npy` están rastreados en Git; por lo tanto ya viajan en un clone estándar.
+   - Existe `sources.csv` como inventario preliminar, pero no certifica licencias ni permisos. Faltan `NOTICE` y `LICENSES/` con contenido sustentado por evidencia.
 
 ======================================================================
 2. HOJA DE RUTA DE FORMALIZACIÓN (SPRINTS Y TAREAS)
@@ -38,12 +38,12 @@ para determinar su licencia de origen y compatibilidad de redistribución.
 
 Tareas:
 1.1. Auditoría por subdirectorio de crawler:
-     - `webcrawling/debian12`: Páginas de manual de Debian (DFSG compliant, licencias mixtas GPL, BSD, MIT, GFDL).
-     - `webcrawling/docker`: Documentación oficial de Docker (Apache 2.0).
-     - `webcrawling/git`: Documentación oficial de Git (GPLv2 / Creative Commons).
-     - `webcrawling/linux`: Linux Man-Pages Project (varias licencias permisivas / copyleft).
+     - Debian: el crawler lee páginas man instaladas localmente; no registra paquete, versión ni licencia por página.
+     - Docker: el crawler conserva URLs; el LICENSE actual de `docker/docs` declara Apache-2.0, pero la revisión de las páginas descargadas no quedó registrada.
+     - Git: el CSV local no conserva URLs, revisión ni licencia. No asumir que aplica la licencia del código del proyecto Git a estas filas.
+     - Linux man-pages: hay archivos de crawler, pero no evidencia de uso en estos YAML.
 1.2. Mapeo a nivel de comando/archivo:
-     - Crear script de trazabilidad `dataset_builder/corpus/audit_sources.py` que verifique la fuente de cada categoría.
+     - `dataset_builder/corpus/audit_sources.py` y `sources.csv` comprueban cobertura de categorías y estado del inventario; no prueban por sí mismos el origen de cada documento.
      - Documentar transformaciones aplicadas: extracción de banderas, generación sintética de `intent`, limpieza de formato.
 1.3. Matriz de permisos de redistribución:
      - Identificar si alguna fuente impone copyleft viral estricto o incompatibilidades con la licencia del motor.
@@ -54,6 +54,10 @@ Entregables:
   `category,source_project,source_url,upstream_version,license,attribution_required`
 - Informe de auditoría legal preliminar en `docs/auditoria_licencias_corpus.md`.
 
+Estado actual: los dos archivos existen como inventario/auditoría preliminar.
+Las 14 categorías siguen sin procedencia completa, licencia verificada ni
+permiso de redistribución; la etapa no está cerrada.
+
 ----------------------------------------------------------------------
 ETAPA 2: MANIFIESTO, CONGELAMIENTO Y CONTROL DE VERSIONES
 ----------------------------------------------------------------------
@@ -63,18 +67,18 @@ entre el dataset de texto, los vectores y los índices FAISS/BM25.
 
 Tareas:
 2.1. Manifiesto formal del corpus:
-     - Extender `evaluation/retrieval_snapshot_v2.json` o generar `dataset_builder/corpus/manifest.json`.
-     - Incluir por cada archivo YAML: nombre, categoría, cantidad de documentos, rango de IDs y hash SHA-256.
+     - `dataset_builder/corpus/validate_corpus.py` genera
+       `dataset_builder/corpus/manifest.json` determinísticamente.
+     - Incluir por cada archivo YAML: nombre, categoría, cantidad de documentos, rango de IDs y hash SHA-256; registrar también el hash de `sources.csv`.
 2.2. Política de control de versiones en Git:
-     - Modificar `.gitignore` para permitir el rastreo del corpus YAML:
-       `!dataset_builder/corpus/*.yaml`
-     - Evaluar la inclusión de `index.faiss` y `aliases.npy` mediante Git LFS (Large File Storage) o definir su descarga desacoplada en el build.
+     - Los YAML, `index.faiss` y `aliases.npy` ya están rastreados; no hace falta añadir excepciones. El costo de su disponibilidad en Git debe considerarse junto con la auditoría pendiente.
+     - El índice BM25 no se incluye en el paquete `.deb` actual.
 2.3. Congelamiento v1.0:
      - Etiquetar la versión oficial del dataset: `corpus-v2.0` (alineada al benchmark de 160 consultas y 30.287 vectores).
 
-Entregables:
-- `dataset_builder/corpus/manifest.json` firmado con hashes SHA-256.
-- Reglas de `.gitignore` actualizadas.
+Estado/entregables: `manifest.json` se genera con hashes SHA-256, pero no está
+firmado y aún no existe una etiqueta de release del dataset. Las excepciones de
+Git para YAML/FAISS ya existían.
 
 ----------------------------------------------------------------------
 ETAPA 3: VALIDACIÓN AUTOMATIZADA DE INTEGRIDAD (CI/CD READY)
@@ -85,22 +89,23 @@ duplicados o rompa la compatibilidad con el motor de búsqueda.
 
 Tareas:
 3.1. Script de validación de esquema y datos:
-     - Desarrollar `dataset_builder/corpus/validate_corpus.py`.
+     - `dataset_builder/corpus/validate_corpus.py` comprueba YAML, campos,
+       aliases en orden y correspondencia con los artefactos FAISS.
      - Validaciones obligatorias:
        * Sintaxis YAML estricta.
        * Presencia de campos requeridos: `category`, `documents` (`id`, `command`, `intent`).
        * Unicidad global del alias `category:id`.
        * Ausencia de comandos vacíos o intents nulos.
-       * Consistencia entre el total de documentos y el manifiesto.
+       * Generación reproducible del manifiesto con conteo de documentos y hashes.
 3.2. Verificación cruzada con artefactos del engine:
      - Validar que cada alias en `aliases.npy` resuelva exactamente contra un documento del corpus YAML.
      - Validar que el índice Lucene/BM25 contenga exactamente los mismos identificadores.
 3.3. Integración en la suite de pruebas:
      - Añadir `tests/test_corpus_integrity.py` ejecutable con `unittest`.
 
-Entregables:
-- Script `dataset_builder/corpus/validate_corpus.py`.
-- Prueba unitaria `tests/test_corpus_integrity.py`.
+Estado/entregables: script `dataset_builder/corpus/validate_corpus.py` y
+pruebas en `tests/test_corpus_integrity.py`. La validación cruzada exacta de IDs
+del índice BM25 sigue pendiente; el control actual no certifica artefactos BM25.
 
 ----------------------------------------------------------------------
 ETAPA 4: METADATOS, AVISOS LEGALES Y ATRIBUCIONES (COMPLIANCE)
@@ -117,13 +122,13 @@ Tareas:
        * Estructura de los registros y ejemplos.
        * Guía de regeneración y contribución.
 4.2. Avisos de Copyright y Atribución:
-     - Crear directorio `LICENSES/` con los textos completos de licencias upstream (GPL-2.0, GPL-3.0, Apache-2.0, MIT, CC-BY-SA, etc.).
-     - Crear archivo `NOTICE` en la raíz del repositorio especificando las atribuciones correspondientes a Debian, Docker, Git y Linux Man-Pages.
+     - Crear `LICENSES/` solo con los textos de licencias que la auditoría demuestre que aplican al contenido redistribuido; no inferir licencias.
+     - Crear `NOTICE` con las atribuciones que la auditoría demuestre que aplican; no atribuir contenido a Linux man-pages sin evidencia de uso.
      - Crear plantilla `debian/copyright` siguiendo el formato Machine-Readable Debian Copyright Format 1.0 (DEP-5).
 
-Entregables:
-- `dataset_builder/corpus/README.md`.
-- Archivos `NOTICE`, `LICENSES/*` y borrador `debian/copyright`.
+Estado actual: existe `dataset_builder/corpus/README.md` y un aviso de estado
+de derechos, pero no se crean `NOTICE`, `LICENSES/*` ni `debian/copyright`
+hasta conocer las licencias y atribuciones aplicables.
 
 ----------------------------------------------------------------------
 ETAPA 5: ESTRATEGIA DE DISTRIBUCIÓN (PUENTE CON FASE 7)
@@ -145,26 +150,29 @@ Tareas:
      - Proveer un comando CLI de aprovisionamiento si el usuario instala solo por `pip`:
        `it-shell download-data` (descarga el release congelado con checksums verificados).
 
-Entregables:
-- Especificación de empaquetado de datos documentada en `docs/estrategia_distribucion_datos.md`.
+Estado actual: `docs/estrategia_distribucion_datos.md` documenta el paquete
+separado y el control estricto. El release no se puede construir mientras no se
+despeje el corpus.
 
 ======================================================================
 3. CRITERIO DE ACEPTACIÓN PARA CONSIDERAR FORMALIZADO EL CORPUS
 ======================================================================
 
 El corpus se considerará FORMALIZADO y listo para la Fase 7 cuando:
-1. Procedencia y Licencias: El 100% de las 14 categorías tenga su origen y licencia documentados en `sources.csv`.
-2. Cumplimiento Legal: Los archivos `NOTICE` y `LICENSES/` reflejen todas las atribuciones requeridas.
-3. Validación Estructural: `validate_corpus.py` y `test_corpus_integrity.py` aprueben el 100% de los 30.287 registros sin fallos ni duplicados.
-4. Trazabilidad Criptográfica: `manifest.json` valide todos los hashes de los archivos YAML y certifique coincidencia exacta con `aliases.npy` e `index.faiss`.
-5. Preparación para Empaquetado: Las excepciones en `.gitignore` y las rutas canónicas `/usr/share/it-shell/` estén definidas.
+1. Procedencia y licencias estén verificadas para el 100% de las 14 categorías y permitan la redistribución.
+2. `NOTICE`, `LICENSES/` y avisos de atribución correspondan a evidencia comprobable.
+3. La validación y pruebas cubran los 30.287 registros, aliases, índice FAISS y los identificadores BM25.
+4. `manifest.json` recoja los hashes requeridos y su método de verificación esté documentado.
+5. El paquete se construya en CI con versión y maintainer reales.
+
+Estado actual: los criterios 1 y 2 no están cumplidos; el control BM25 del
+criterio 3 sigue pendiente. La distribución con datos permanece bloqueada.
 
 ======================================================================
 4. ORDEN DE EJECUCIÓN RECOMENDADO
 ======================================================================
 
-1. Etapa 1: Completar `audit_sources.py` y generar `sources.csv`.
-2. Etapa 3: Escribir y ejecutar `validate_corpus.py` y `tests/test_corpus_integrity.py`.
-3. Etapa 2: Generar `manifest.json` y actualizar reglas de `.gitignore`.
-4. Etapa 4: Redactar `README.md` del corpus, `NOTICE` y `debian/copyright`.
-5. Etapa 5: Especificar la separación de paquetes para la Fase 7.
+1. Recuperar evidencia de origen, versión y licencia para cada fuente y fila.
+2. Añadir atribuciones/avisos solo con evidencia y volver a ejecutar el modo estricto.
+3. Verificar los IDs BM25 y completar la validación del manifest.
+4. Configurar el maintainer y revisar el workflow antes de crear un tag `v*`.

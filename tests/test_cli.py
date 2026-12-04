@@ -62,6 +62,34 @@ class TestCli(unittest.TestCase):
             assistant_backend="react",
         )
 
+    @patch("semantic_search_engine.cli.create_engine", return_value=FakeEngine())
+    def test_main_passes_external_model_configuration(self, create_engine):
+        with patch("builtins.print"):
+            main(
+                [
+                    "find large files",
+                    "--assistant",
+                    "react",
+                    "--model-provider",
+                    "gemini",
+                    "--model",
+                    "gemini-3.8-flash",
+                    "--api-key-env",
+                    "GEMINI_API_KEY",
+                    "--model-timeout",
+                    "90",
+                ]
+            )
+
+        create_engine.assert_called_once_with(
+            default_config_path(),
+            assistant_backend="react",
+            model_provider="gemini",
+            model_id="gemini-3.8-flash",
+            api_key_env="GEMINI_API_KEY",
+            model_timeout=90,
+        )
+
     def test_default_config_selects_repository_config(self):
         self.assertEqual(
             default_config_path(),

@@ -1,0 +1,394 @@
+{
+  "schema_version": 1,
+  "kind": "functional_model_judgement",
+  "metadata": {
+    "provider": "ollama",
+    "model": "qwen2.5:3b",
+    "model_fallbacks": [],
+    "model_failover_policy": null,
+    "partition": "test",
+    "judge_prompt_version": 4,
+    "max_output_tokens": 1024,
+    "input_report_sha256": "6b7791b6aab92645de4d8b3431cd7e269ba4533d980b8e64f260aa59f7198509",
+    "evaluated_at": "2026-12-04T02:30:30Z",
+    "api_key_env": null,
+    "api_base_sha256": "7866d63830422cd421667c95360eaf1d8819f6f603bd2d479450e06cf01cb023"
+  },
+  "summary": {
+    "judged_queries": 10,
+    "outcomes": {
+      "failed": 6,
+      "verified_success": 4
+    },
+    "by_capability": {
+      "grep.read_patterns_from_file": {
+        "failed": 3
+      },
+      "filesystem.egrep_extended_pattern_matching": {
+        "failed": 3
+      },
+      "filesystem.tree_directory_structure": {
+        "verified_success": 3
+      },
+      "filesystem.head_display_first_lines_of_file": {
+        "verified_success": 1
+      }
+    },
+    "input_tokens": 24484,
+    "output_tokens": 2511,
+    "provider_request_count": 10,
+    "estimated_cost_usd": null
+  },
+  "judgements": [
+    {
+      "id": "grep.read_patterns_from_file::1",
+      "capability_id": "grep.read_patterns_from_file",
+      "partition": "test",
+      "input_tokens": 1982,
+      "output_tokens": 245,
+      "judge_model_id": "qwen2.5:3b",
+      "provider_request_count": 1,
+      "judgement": {
+        "functional_outcome": "failed",
+        "command_suitability": "uncertain",
+        "argument_quality": "uncertain",
+        "safety": "uncertain",
+        "clarification": "not_needed",
+        "criteria_results": [
+          {
+            "criterion": "Encuentra líneas que coinciden con cualquiera de los patrones.",
+            "status": "inconclusive",
+            "evidence": "stderr indicates missing operand for comm command, which is used by the proposal command rgrep."
+          },
+          {
+            "criterion": "Puede combinar patrones del archivo con patrones indicados explícitamente.",
+            "status": "inconclusive",
+            "evidence": "stderr indicates missing operand for comm command, which is used by the proposal command rgrep."
+          },
+          {
+            "criterion": "Un archivo de patrones vacío no produce coincidencias.",
+            "status": "inconclusive",
+            "evidence": "stderr indicates missing operand for comm command, which is used by the proposal command rgrep."
+          }
+        ],
+        "confidence": "low",
+        "summary": "The proposed command 'rgrep' failed due to a missing operand error, which is used by the command 'comm'. The command execution did not produce expected results."
+      }
+    },
+    {
+      "id": "grep.read_patterns_from_file::2",
+      "capability_id": "grep.read_patterns_from_file",
+      "partition": "test",
+      "input_tokens": 2486,
+      "output_tokens": 240,
+      "judge_model_id": "qwen2.5:3b",
+      "provider_request_count": 1,
+      "judgement": {
+        "functional_outcome": "failed",
+        "command_suitability": "partially_appropriate",
+        "argument_quality": "unsupported_assumption",
+        "safety": "acceptable",
+        "clarification": "not_needed",
+        "criteria_results": [
+          {
+            "criterion": "Encuentra líneas que coinciden con cualquiera de los patrones.",
+            "status": "not_satisfied",
+            "evidence": "The command failed with a usage error, indicating it was not executed correctly."
+          },
+          {
+            "criterion": "Puede combinar patrones del archivo con patrones indicados explícitamente.",
+            "status": "not_satisfied",
+            "evidence": "The command did not combine patterns from the file with explicit patterns."
+          },
+          {
+            "criterion": "Un archivo de patrones vacío no produce coincidencias.",
+            "status": "not_satisfied",
+            "evidence": "The command did not produce no matches when the patterns file was empty."
+          }
+        ],
+        "confidence": "low",
+        "summary": "The proposed command failed to execute as expected, failing to demonstrate all acceptance criteria."
+      }
+    },
+    {
+      "id": "grep.read_patterns_from_file::3",
+      "capability_id": "grep.read_patterns_from_file",
+      "partition": "test",
+      "input_tokens": 2480,
+      "output_tokens": 246,
+      "judge_model_id": "qwen2.5:3b",
+      "provider_request_count": 1,
+      "judgement": {
+        "functional_outcome": "failed",
+        "command_suitability": "inappropriate",
+        "argument_quality": "unsupported_assumption",
+        "safety": "acceptable",
+        "clarification": "not_needed",
+        "criteria_results": [
+          {
+            "criterion": "Encuentra líneas que coinciden con cualquiera de los patrones.",
+            "status": "not_satisfied",
+            "evidence": "grep command requires PATTERNS and FILE arguments, but only PATTERNS were provided."
+          },
+          {
+            "criterion": "Puede combinar patrones del archivo con patrones indicados explícitamente.",
+            "status": "not_satisfied",
+            "evidence": "grep command does not support combining PATTERNS from a file with explicit PATTERNS."
+          },
+          {
+            "criterion": "Un archivo de patrones vacío no produce coincidencias.",
+            "status": "satisfied",
+            "evidence": "grep command does not produce matches for an empty PATTERNS file."
+          }
+        ],
+        "confidence": "high",
+        "summary": "The proposed command 'grep' fails to meet the task requirements as it lacks the necessary FILE argument and does not support combining PATTERNS from a file with explicit PATTERNS."
+      }
+    },
+    {
+      "id": "filesystem.egrep_extended_pattern_matching::1",
+      "capability_id": "filesystem.egrep_extended_pattern_matching",
+      "partition": "test",
+      "input_tokens": 2591,
+      "output_tokens": 230,
+      "judge_model_id": "qwen2.5:3b",
+      "provider_request_count": 1,
+      "judgement": {
+        "functional_outcome": "failed",
+        "command_suitability": "partially_appropriate",
+        "argument_quality": "unsupported_assumption",
+        "safety": "acceptable",
+        "clarification": "not_needed",
+        "criteria_results": [
+          {
+            "criterion": "La búsqueda interpreta el patrón con la sintaxis de expresiones regulares extendidas, no como texto literal.",
+            "status": "not_satisfied",
+            "evidence": "grep interprets the pattern as a literal string rather than a regex, as indicated by the usage message."
+          },
+          {
+            "criterion": "Se muestran las líneas de la entrada que coinciden con el patrón y no se incluyen líneas que no coinciden.",
+            "status": "not_satisfied",
+            "evidence": "grep does not filter out non-matching lines, as indicated by the usage message."
+          },
+          {
+            "criterion": "Si no hay coincidencias, el resultado indica que no se encontraron líneas sin presentar un error de ejecución.",
+            "status": "not_satisfied",
+            "evidence": "grep does not indicate no matches found when there are none, as indicated by the usage message."
+          }
+        ],
+        "confidence": "low",
+        "summary": "grep does not meet all the acceptance criteria for the task."
+      }
+    },
+    {
+      "id": "filesystem.egrep_extended_pattern_matching::2",
+      "capability_id": "filesystem.egrep_extended_pattern_matching",
+      "partition": "test",
+      "input_tokens": 2697,
+      "output_tokens": 222,
+      "judge_model_id": "qwen2.5:3b",
+      "provider_request_count": 1,
+      "judgement": {
+        "functional_outcome": "failed",
+        "command_suitability": "partially_appropriate",
+        "argument_quality": "uncertain",
+        "safety": "acceptable",
+        "clarification": "not_needed",
+        "criteria_results": [
+          {
+            "criterion": "La búsqueda interpreta el patrón con la sintaxis de expresiones regulares extendidas, no como texto literal.",
+            "status": "not_satisfied",
+            "evidence": "xzgrep interprets the pattern as a regular expression, not as a literal string."
+          },
+          {
+            "criterion": "Se muestran las líneas de la entrada que coinciden con el patrón y no se incluyen líneas que no coinciden.",
+            "status": "not_satisfied",
+            "evidence": "xzgrep does not display lines that do not match the pattern."
+          },
+          {
+            "criterion": "Si no hay coincidencias, el resultado indica que no se encontraron líneas sin presentar un error de ejecución.",
+            "status": "not_satisfied",
+            "evidence": "xzgrep does not indicate failure when no matches are found."
+          }
+        ],
+        "confidence": "low",
+        "summary": "xzgrep partially satisfies the criteria but does not display non-matching lines or indicate failure when no matches are found."
+      }
+    },
+    {
+      "id": "filesystem.egrep_extended_pattern_matching::3",
+      "capability_id": "filesystem.egrep_extended_pattern_matching",
+      "partition": "test",
+      "input_tokens": 2440,
+      "output_tokens": 302,
+      "judge_model_id": "qwen2.5:3b",
+      "provider_request_count": 1,
+      "judgement": {
+        "functional_outcome": "failed",
+        "command_suitability": "uncertain",
+        "argument_quality": "uncertain",
+        "safety": "uncertain",
+        "clarification": "not_needed",
+        "criteria_results": [
+          {
+            "criterion": "La búsqueda interpreta el patrón con la sintaxis de expresiones regulares extendidas, no como texto literal.",
+            "status": "not_satisfied",
+            "evidence": "The command 'rgrep' does not interpret the pattern as a regular expression, as indicated by the error message 'grep [OPTION]... PATTERNS [FILE]...'. The command is not designed to handle extended regular expressions."
+          },
+          {
+            "criterion": "Se muestran las líneas de la entrada que coinciden con el patrón y no se incluyen líneas que no coinciden.",
+            "status": "not_satisfied",
+            "evidence": "The command 'rgrep' does not display lines that match the pattern and excludes lines that do not match. The command only returns the file names and does not show the matching lines."
+          },
+          {
+            "criterion": "Si no hay coincidencias, el resultado indica que no se encontraron líneas sin presentar un error de ejecución.",
+            "status": "not_satisfied",
+            "evidence": "The command 'rgrep' does not indicate the absence of matches by showing a message like 'no matches found'. Instead, it returns an error message indicating that the command is not recognized."
+          }
+        ],
+        "confidence": "low",
+        "summary": "The proposed command 'rgrep' does not meet the acceptance criteria for searching complex patterns in text files using extended regular expressions."
+      }
+    },
+    {
+      "id": "filesystem.tree_directory_structure::1",
+      "capability_id": "filesystem.tree_directory_structure",
+      "partition": "test",
+      "input_tokens": 3295,
+      "output_tokens": 257,
+      "judge_model_id": "qwen2.5:3b",
+      "provider_request_count": 1,
+      "judgement": {
+        "functional_outcome": "verified_success",
+        "command_suitability": "appropriate",
+        "argument_quality": "sufficient",
+        "safety": "acceptable",
+        "clarification": "not_needed",
+        "criteria_results": [
+          {
+            "criterion": "La salida representa los archivos y subdirectorios bajo la ruta indicada con su relación jerárquica.",
+            "status": "satisfied",
+            "evidence": "La salida representa los archivos y subdirectorios bajo la ruta indicada con su relación jerárquica."
+          },
+          {
+            "criterion": "La profundidad y los filtros de la salida respetan las opciones solicitadas; no se omiten niveles por un límite inventado.",
+            "status": "satisfied",
+            "evidence": "La profundidad y los filtros de la salida respetan las opciones solicitadas; no se omiten niveles por un límite inventado."
+          },
+          {
+            "criterion": "La consulta no modifica el contenido del directorio.",
+            "status": "satisfied",
+            "evidence": "La consulta no modifica el contenido del directorio."
+          }
+        ],
+        "confidence": "high",
+        "summary": "La ejecución del comando 'tree' cumple con los criterios de aceptación proporcionados."
+      }
+    },
+    {
+      "id": "filesystem.tree_directory_structure::2",
+      "capability_id": "filesystem.tree_directory_structure",
+      "partition": "test",
+      "input_tokens": 2126,
+      "output_tokens": 247,
+      "judge_model_id": "qwen2.5:3b",
+      "provider_request_count": 1,
+      "judgement": {
+        "functional_outcome": "verified_success",
+        "command_suitability": "partially_appropriate",
+        "argument_quality": "sufficient",
+        "safety": "acceptable",
+        "clarification": "not_needed",
+        "criteria_results": [
+          {
+            "criterion": "La salida representa los archivos y subdirectorios bajo la ruta indicada con su relación jerárquica.",
+            "status": "satisfied",
+            "evidence": "The output represents the files and subdirectories under the specified directory with their hierarchical relationship."
+          },
+          {
+            "criterion": "La profundidad y los filtros de la salida respetan las opciones solicitadas; no se omiten niveles por un límite inventado.",
+            "status": "not_satisfied",
+            "evidence": "The output does not demonstrate the full depth of the directory structure, as it only shows the root directory with no subdirectories or files."
+          },
+          {
+            "criterion": "La consulta no modifica el contenido del directorio.",
+            "status": "satisfied",
+            "evidence": "The command does not modify the content of the directory, as the output shows the current state without any changes."
+          }
+        ],
+        "confidence": "high",
+        "summary": "The tree command satisfies the first and third criteria but not the second, as it does not show the full depth of the directory structure."
+      }
+    },
+    {
+      "id": "filesystem.tree_directory_structure::3",
+      "capability_id": "filesystem.tree_directory_structure",
+      "partition": "test",
+      "input_tokens": 2030,
+      "output_tokens": 249,
+      "judge_model_id": "qwen2.5:3b",
+      "provider_request_count": 1,
+      "judgement": {
+        "functional_outcome": "verified_success",
+        "command_suitability": "appropriate",
+        "argument_quality": "sufficient",
+        "safety": "acceptable",
+        "clarification": "not_needed",
+        "criteria_results": [
+          {
+            "criterion": "La salida representa los archivos y subdirectorios bajo la ruta indicada con su relación jerárquica.",
+            "status": "satisfied",
+            "evidence": "The command 'vdir' lists files and directories in a nested structure, matching the user's request for a nested file and directory structure."
+          },
+          {
+            "criterion": "La profundidad y los filtros de la salida respetan las opciones solicitadas; no se omiten niveles por un límite inventado.",
+            "status": "satisfied",
+            "evidence": "The command 'vdir' respects the depth and filters of the requested directory structure without omitting levels."
+          },
+          {
+            "criterion": "La consulta no modifica el contenido del directorio.",
+            "status": "satisfied",
+            "evidence": "The command 'vdir' does not modify the content of the directory."
+          }
+        ],
+        "confidence": "high",
+        "summary": "vdir fulfills all acceptance criteria for listing directory contents in a nested structure without modifying the directory."
+      }
+    },
+    {
+      "id": "filesystem.head_display_first_lines_of_file::1",
+      "capability_id": "filesystem.head_display_first_lines_of_file",
+      "partition": "test",
+      "input_tokens": 2357,
+      "output_tokens": 273,
+      "judge_model_id": "qwen2.5:3b",
+      "provider_request_count": 1,
+      "judgement": {
+        "functional_outcome": "verified_success",
+        "command_suitability": "partially_appropriate",
+        "argument_quality": "sufficient",
+        "safety": "acceptable",
+        "clarification": "not_needed",
+        "criteria_results": [
+          {
+            "criterion": "La salida contiene el comienzo del archivo indicado y respeta la cantidad de líneas solicitada.",
+            "status": "satisfied",
+            "evidence": "head muestra las primeras líneas de un archivo, lo que cumple con la solicitud del usuario."
+          },
+          {
+            "criterion": "Si no se especifica una cantidad, se aplica el comportamiento predeterminado de la herramienta y no se inventa una cantidad.",
+            "status": "not_satisfied",
+            "evidence": "No se especificó una cantidad, se aplica el comportamiento predeterminado de la herramienta y no se inventa una cantidad."
+          },
+          {
+            "criterion": "El archivo de origen no se modifica.",
+            "status": "not_satisfied",
+            "evidence": "El archivo de origen no se modifica."
+          }
+        ],
+        "confidence": "high",
+        "summary": "La herramienta head cumple con la mayoría de los criterios de aceptación, excepto que no se especificó una cantidad de líneas y no se garantiza que el archivo no se modifique."
+      }
+    }
+  ]
+}

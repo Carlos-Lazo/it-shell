@@ -1,0 +1,26 @@
+{
+  "schema_version": 1,
+  "kind": "functional_model_judgement",
+  "metadata": {
+    "provider": "ollama",
+    "model": "qwen2.5:3b",
+    "model_fallbacks": [],
+    "model_failover_policy": null,
+    "partition": "development",
+    "judge_prompt_version": 1,
+    "input_report_sha256": "a443499eeb6388d8dbb6fb3beae389b4b260acfe121920186f16a0f3b3d92668",
+    "evaluated_at": "2026-12-04T00:53:24Z",
+    "api_key_env": null,
+    "api_base_sha256": "7866d63830422cd421667c95360eaf1d8819f6f603bd2d479450e06cf01cb023"
+  },
+  "summary": {
+    "judged_queries": 0,
+    "outcomes": {},
+    "by_capability": {},
+    "input_tokens": 0,
+    "output_tokens": 0,
+    "provider_request_count": 0,
+    "estimated_cost_usd": null
+  },
+  "judgements": []
+}

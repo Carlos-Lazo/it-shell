@@ -203,19 +203,21 @@ desgloses por idioma/partición y la procedencia están en el informe JSON y
 Markdown indicados arriba. Estos resultados describen esta muestra y no validan
 la corrección integral de argumentos ni la ejecución segura de comandos.
 
-### Evaluación de selección estructurada con sandbox
+### Evaluación de selección estructurada
 
-El protocolo actual (v5) hace retrieval en Python y entrega los cinco aliases
-mejor posicionados a Ollama en una única llamada a `/api/chat` con modo JSON.
-El modelo solo puede devolver `selected_alias` y `explanation`; el programa
-rechaza aliases no incluidos en la lista y obtiene el comando canónico del
-corpus. No hay tool-calling ni reintentos de razonamiento. Si Ollama falla, el
-JSON no cumple el esquema o el alias no es candidato, se conserva BGE Top-1 y
-se registra una causa de fallback.
+El protocolo estructurado actual (v7) hace retrieval en Python y entrega los
+candidatos al proveedor elegido en una única llamada con respuesta JSON. El
+modelo devuelve `selected_index` y `explanation`; el programa valida el índice y
+obtiene el comando canónico del corpus. No hay tool-calling ni reintentos de
+razonamiento. Si el proveedor falla, el JSON no cumple el esquema o el índice no
+está en rango, se conserva el primer candidato y se registra una causa de
+fallback. `--candidate-count` controla la cantidad de candidatos; el valor por
+defecto es 5.
 
-El evaluador también ejecuta la propuesta canónica en Bubblewrap, obligatorio
-en benchmarks reales. Si Bubblewrap o sus namespaces no están disponibles, la
+El evaluador puede ejecutar la propuesta canónica en Bubblewrap. Si se solicita
+un sandbox real y Bubblewrap o sus namespaces no están disponibles, la
 evaluación falla; no degrada silenciosamente a un directorio temporal.
+`--no-sandbox` permite medir solo la selección, sin intentar ejecutar el comando.
 
 El informe separa la exactitud del alias/comando seleccionado de la del
 comando propuesto (ambas a nivel del nombre base, no de sus argumentos).
@@ -224,8 +226,108 @@ los candidatos, exactitud del modelo solo cuando selecciona sin fallback,
 exactitud del fallback, exactitud global, causa de fallback y latencia. El
 símbolo de consola refleja solo el acierto del comando contra la etiqueta.
 
-Primero corré un piloto de 12 consultas por modelo, con archivos distintos de
-los resultados del protocolo ReAct anterior:
+#### Resultado de cierre: Qwen 3B con retrieval denso
+
+La corrida completa de Qwen 3B con Top-10, sin sandbox, evaluó 122 consultas:
+
+| Métrica | Resultado |
+|---|---:|
+| Acierto total | 73/122 (59,8 %) |
+| Acierto en test | 19/36 (52,8 %) |
+| JSON válido | 119/122 (97,5 %) |
+| Fallback | 3/122 (2,5 %) |
+| Latencia media | 85,65 s/query |
+
+Informe: [`structured_qwen_3b_no_sandbox_full.md`](capacity/structured_qwen_3b_no_sandbox_full.md).
+El resultado es una evaluación de selección, no una validación de argumentos ni
+de cumplimiento funcional.
+
+El experimento RRF obtuvo 55/86 (63,9 %) en development y 17/36 (47,2 %) en
+test; combinado, 72/122 (59,0 %). No supera la línea densa (73/122, 59,8 %;
+19/36, 52,8 % en test), por lo que no se adopta como retrieval predeterminado.
+Informes: [`development`](capacity/structured_qwen_3b_hybrid_rrf_development_local.md)
+y [`test`](capacity/structured_qwen_3b_hybrid_rrf_test_local.md).
+
+La comparación completa de los dos modelos 1.5B queda fuera del alcance actual.
+Los pilotos de 12 consultas son exploratorios; no permiten declarar un ganador.
+El siguiente hito de evaluación es correr Gemini en vivo con el mismo retrieval,
+protocolo y conjunto de consultas usado para Ollama.
+
+#### Proveedores externos y evaluación funcional con juez
+
+El evaluador acepta Ollama y proveedores externos soportados por LiteLLM. Para
+Gemini se puede usar `--provider gemini --model gemini-3.8-flash`; para otros
+proveedores, `--provider litellm --model proveedor/modelo` (por ejemplo,
+`openai/gpt-4o`). La clave se lee desde una variable de entorno y nunca se
+escribe en el reporte. `--api-base` es opcional para endpoints personalizados.
+Los proveedores/modelos fuera del catálogo LiteLLM requieren un adaptador. Para
+Gemini, ante HTTP 503 se prueban hasta cinco solicitudes por modelo, esperando
+1, 2, 4 y 8 segundos entre intentos. El orden predeterminado es
+`gemini-3.8-flash`, `gemini-3.1-flash-lite` y `gemini-4-hydrogen`; si se
+configura otro modelo principal, ese va primero y se omite de los respaldos si
+aparece repetido. Ante HTTP 429 se cambia inmediatamente al siguiente modelo,
+sin reintentar el modelo cuya cuota se agotó. Otros proveedores LiteLLM
+reintentan cinco veces el mismo modelo ante HTTP 503. Los errores distintos de
+503/429 no activan failover. El reporte registra el modelo usado por consulta y
+el total de solicitudes al proveedor.
+
+El reporte estructurado incluye una traza por consulta: contexto y criterios
+de aceptación de la capacidad, candidatos recuperados, salida del modelo,
+validaciones y resultado observable del sandbox. Los criterios proceden de
+`plain_source.yaml`; no se registra razonamiento interno del modelo. El
+contenido de la consulta y la traza pueden contener datos sensibles: revisalos
+antes de enviarlos a un proveedor externo.
+
+Ejemplo de corrida de desarrollo con Gemini:
+
+```bash
+PYTHONPATH=. dataset_builder/indexer/.venv/bin/python \
+  evaluation/evaluate_react_pipeline.py \
+  --provider gemini \
+  --model gemini-3.8-flash \
+  --api-key-env GEMINI_API_KEY \
+  --partition development \
+  --output evaluation/capacity/gemini_development.json \
+  --markdown-output evaluation/capacity/gemini_development.md
+```
+
+Luego se puede pedir una evaluación post-hoc de esas trazas:
+
+```bash
+PYTHONPATH=. dataset_builder/indexer/.venv/bin/python \
+  evaluation/evaluate_functional_judge.py \
+  --input-report evaluation/capacity/gemini_development.json \
+  --provider gemini \
+  --model gemini-3.8-flash \
+  --api-key-env GEMINI_API_KEY \
+  --partition development \
+  --output evaluation/capacity/gemini_functional_judgement.json
+```
+
+Para el juez se puede elegir un proveedor distinto del evaluado, usando
+`--provider litellm`, `--model proveedor/modelo` y `--api-key-env`. El juez
+devuelve una valoración estructurada por criterio, pero no es una verdad de
+referencia: debe calibrarse contra revisión humana. `verified_success` requiere
+evidencia funcional observable; un código de salida 0 por sí solo no alcanza.
+Con Ollama, el juez permite configurar el límite de salida por consulta con
+`--max-output-tokens` (1024 por defecto), porque la evidencia por criterio
+requiere más salida que la selección normal de un comando. La evidencia y el
+resumen se mantienen concisos para reducir el riesgo de truncar el JSON. El
+script reconcilia el resultado del modelo con el sandbox: un timeout produce
+`inconclusive`; un comando no exitoso con un error explícito en `stderr` produce
+`failed`, y sin ese error queda `inconclusive`. En ambos casos los criterios
+individuales quedan `inconclusive`. `verified_success` requiere ejecución
+exitosa, todos los criterios satisfechos y que el informe indique
+`acceptance_criteria_status: automatically_evaluated`. El resultado original
+del modelo, sus estados por criterio y el motivo de cualquier ajuste se
+conservan en cada juicio. Si el modelo devuelve una cantidad o estructura
+incorrecta de resultados por criterio, estos se guardan como `inconclusive` y el
+juez continúa con las demás consultas.
+
+#### Comparación opcional futura: modelos 1.5B
+
+Si luego se decide completar esa comparación, primero se puede correr un piloto
+de 12 consultas por modelo, con archivos distintos de los resultados ReAct:
 
 ```bash
 HF_HUB_OFFLINE=1 TRANSFORMERS_OFFLINE=1 OMP_NUM_THREADS=2 PYTHONPATH=. \
@@ -316,6 +418,21 @@ respuesta y fallback. Los resultados actuales no permiten concluir que el
 modelo Coder sea mejor; Qwen general queda ligeramente por encima en exactitud
 de comando, con una tasa de fallback algo menor, pero ambos modelos muestran
 una falla severa de integración con el protocolo de herramientas.
+
+#### Piloto del juez funcional Qwen 3B
+
+El piloto ordenado de 10 tareas
+(`capacity/qwen3b_judgement_smoke_10_ordered.json`) terminó con 6 resultados
+`failed`, 3 `inconclusive` y 1 `plausible_unverified`; no hubo ningún
+`verified_success`. En 8/10 tareas la respuesta del juez no respetó la cantidad
+o forma requerida de resultados por criterio. El código conserva esas
+respuestas como evidencia diagnóstica y las marca `inconclusive`, pero este
+piloto no valida el juez ni permite publicar una tasa de cumplimiento funcional.
+
+La suite automatizada de IT Shell no sustituye la revisión de las tareas ni
+convierte las anotaciones del juez en ground truth. Para reportar cumplimiento
+funcional se necesitan criterios convertidos en aserciones verificables y
+revisión humana de los casos no automatizables.
 
 `evaluate_reranker.py` evalúa a la vez FAISS puro y un Cross-Encoder sobre los
 candidatos iniciales. El JSON generado contiene `baseline_summary` y
@@ -513,8 +630,18 @@ primero que quedó pendiente.
 
 Se pueden indicar otro archivo o directorio YAML, modelo y salida con
 `--corpus`, `--model` y `--output-dir`. La generación es local, pero las frases
-producidas deben revisarse antes de usarlas en un índice o benchmark; los archivos
-generados no modifican el corpus ni las frases curadas.
+producidas deben revisarse antes de usarlas en un índice o benchmark; los
+archivos generados no modifican el corpus ni las frases curadas. La generación
+de paráfrasis es opcional y no es requisito para el cierre de la evaluación
+Qwen 3B descrita arriba.
+
+Si el nodo no tiene Ollama disponible, `--manage-ollama` permite que Python
+descargue el binario oficial en una caché de usuario, inicie el servicio y
+descargue el modelo. Requiere que el nodo permita descargas externas y ejecución
+de binarios en el espacio del usuario. Si el servidor devuelve un error HTTP,
+el HTML corresponde a la respuesta del servidor/proxy, no a un error de sintaxis
+Python. El mensaje muestra el código HTTP, tipo de contenido y URL, omitiendo el
+cuerpo de la página para evitar volcados extensos.
 
 El modelo recibe solo el campo `intent`; `command` y `example` no se envían,
 para que las variantes sean paráfrasis de la intención y no del ejemplo de CLI.

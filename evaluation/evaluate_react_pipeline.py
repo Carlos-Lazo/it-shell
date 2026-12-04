@@ -31,6 +31,10 @@ from evaluation.evaluate_capacity_retrieval import (
     sha256_file,
 )
 from semantic_search_engine.agent.models import ReactAgentResult
+from semantic_search_engine.agent.providers import (
+    GEMINI_FAILOVER_POLICY,
+    gemini_fallback_model_ids,
+)
 from semantic_search_engine.agent.smol_agent import (
     PROTOCOL_VERSION,
     SYSTEM_PROMPT,
@@ -141,6 +145,7 @@ def compute_metrics(
             "retrieval_hit_rate": 0.0,
             "model_accuracy_given_retrieval_hit": 0.0,
             "model_call_count": 0,
+            "provider_request_count": 0,
             "structured_response_valid_count": 0,
             "structured_response_valid_rate": 0.0,
             "model_selection_valid_count": 0,
@@ -205,6 +210,9 @@ def compute_metrics(
     total_latency = sum(r["latency_s"] for r in records)
     input_tokens_total = sum(r.get("input_tokens") or 0 for r in records)
     output_tokens_total = sum(r.get("output_tokens") or 0 for r in records)
+    provider_request_count = sum(
+        r.get("provider_request_count", 0) for r in records
+    )
     fallback_reasons = Counter(
         r["fallback_reason"] or "unspecified"
         for r in fallback_records
@@ -235,6 +243,7 @@ def compute_metrics(
             retrieval_hit_correct_count / retrieval_hit_count, 4
         ) if retrieval_hit_count else 0.0,
         "model_call_count": len(model_attempts),
+        "provider_request_count": provider_request_count,
         "structured_response_valid_count": valid_response_count,
         "structured_response_valid_rate": round(
             valid_response_count / len(model_attempts), 4
@@ -352,7 +361,17 @@ def evaluate_query(
         "language": query_item["language"],
         "partition": query_item["partition"],
         "category": query_item["category"],
+        "capability_id": query_item.get("capability_id"),
         "relevant_commands": relevant,
+        "task_context": {
+            "expected_function": query_item.get("expected_function", ""),
+            "required_inputs": query_item.get("required_inputs", []),
+            "acceptance_criteria": query_item.get("acceptance_criteria", []),
+            "must_not_assume": query_item.get("must_not_assume", []),
+            "clarification_required_when": query_item.get(
+                "clarification_required_when", []
+            ),
+        },
         "proposed_command": res.proposed_command,
         "selected_alias": res.selected_alias,
         "selected_base_command": base_command,
@@ -361,7 +380,9 @@ def evaluate_query(
         "proposed_command_correct": proposal_is_correct,
         "retrieval_hit": retrieval_hit,
         "explanation": res.explanation,
+        "model_id": res.model_id,
         "model_call_count": res.model_call_count,
+        "provider_request_count": res.provider_request_count,
         "structured_response_valid": res.structured_response_valid,
         "model_selection_valid": res.model_selection_valid,
         "fallback_reason": res.fallback_reason,
@@ -390,6 +411,16 @@ def evaluate_query(
         "acceptance_criteria_status": "not_automatically_evaluated",
         "fallback_used": res.fallback_used,
         "agent_error": res.error,
+        "trace": {
+            "schema_version": 1,
+            "model_provider": res.model_provider,
+            "model_id": res.model_id,
+            "steps_taken": res.steps_taken,
+            "tools_called": res.tools_called,
+            "candidate_details": res.candidate_details,
+            "step_logs": res.to_dict()["step_logs"],
+            "raw_model_response": res.raw_model_response,
+        },
         "latency_s": round(agent_elapsed_s, 2),
         "sandbox_execution_latency_s": round(sandbox_elapsed_s, 2),
         "end_to_end_latency_s": round(end_to_end_elapsed_s, 2),
@@ -407,6 +438,11 @@ def generate_markdown_report(report_data: dict[str, Any]) -> str:
         "",
         f"- **Fecha:** {meta['evaluated_at']}",
         f"- **Modelo:** `{meta['model']}` ({meta['provider']})",
+        *(
+            [f"- **Modelos de respaldo:** {', '.join(meta['model_fallbacks'])}"]
+            if meta.get("model_fallbacks")
+            else []
+        ),
         f"- **Total consultas evaluadas:** {meta['total_queries']} ({meta['dev_queries']} dev, {meta['test_queries']} test)",
         f"- **Modo mock:** `{meta['mock_mode']}`",
         f"- **Sandbox requerido:** `{meta['sandbox_backend']}`",
@@ -430,6 +466,7 @@ def generate_markdown_report(report_data: dict[str, Any]) -> str:
         f"| Latencia media por query | {overall['avg_latency_s']}s | {dev['avg_latency_s']}s | {test['avg_latency_s']}s |",
         f"| Latencia media total (incluye sandbox final) | {overall['avg_end_to_end_latency_s']}s | {dev['avg_end_to_end_latency_s']}s | {test['avg_end_to_end_latency_s']}s |",
         f"| Tokens entrada / salida | {overall['input_tokens_total']} / {overall['output_tokens_total']} | {dev['input_tokens_total']} / {dev['output_tokens_total']} | {test['input_tokens_total']} / {test['output_tokens_total']} |",
+        f"| Solicitudes enviadas al proveedor (incluye reintentos) | {overall['provider_request_count']} | {dev['provider_request_count']} | {test['provider_request_count']} |",
         "",
         "Los aciertos totales incluyen fallback; la exactitud del modelo se calcula solo cuando su respuesta JSON fue válida y seleccionó un alias de los candidatos. El sandbox final no evalúa los criterios semánticos de la consulta.",
         "",
@@ -443,6 +480,13 @@ def generate_markdown_report(report_data: dict[str, Any]) -> str:
     lines.extend(["", "### Causas del fallback", "", "| Causa | Consultas |", "|---|---:|"])
     for reason, count in overall["fallback_reasons"].items():
         lines.append(f"| `{reason}` | {count} |")
+
+    lines.extend(["", "### Modelos usados por consulta", "", "| Partición | Modelo usado | Consultas |", "|---|---|---:|"])
+    for part_name in ("development", "test"):
+        for used_model, count in report_data["partitions"][part_name][
+            "model_usage"
+        ].items():
+            lines.append(f"| {part_name} | `{used_model}` | {count} |")
 
     lines.extend([
         "",
@@ -469,6 +513,7 @@ def checkpoint_fingerprint(
     *,
     model: str,
     provider: str,
+    api_base_fingerprint: str,
     ollama: dict[str, Any] | None,
     sandbox_backend: str,
     capacities_path: Path,
@@ -484,6 +529,7 @@ def checkpoint_fingerprint(
     hybrid_alpha: float = 0.5,
     deduplicate_commands: bool = False,
     over_retrieve_k: int = 50,
+    model_fallbacks: tuple[str, ...] = (),
 ) -> str:
     corpus_hashes = {
         path.relative_to(corpus_dir).as_posix(): sha256_file(path)
@@ -491,7 +537,12 @@ def checkpoint_fingerprint(
     }
     inputs = {
         "model": model,
+        "model_fallbacks": model_fallbacks,
+        "model_failover_policy": (
+            GEMINI_FAILOVER_POLICY if provider == "gemini" else None
+        ),
         "provider": provider,
+        "api_base_sha256": api_base_fingerprint,
         "ollama": ollama,
         "sandbox_backend": sandbox_backend,
         "capacities_sha256": sha256_file(capacities_path),
@@ -501,18 +552,11 @@ def checkpoint_fingerprint(
         "partition": partition,
         "limit": limit,
         "mock": mock,
-        "system_prompt_sha256": hashlib.sha256(
-            SYSTEM_PROMPT.replace(
-                "or null if none fits",
-                "or 0 if none fits",
-            ).encode("utf-8")
-            if provider == "gemini"
-            else SYSTEM_PROMPT.encode("utf-8")
-        ).hexdigest(),
+        "system_prompt_sha256": hashlib.sha256(SYSTEM_PROMPT.encode("utf-8")).hexdigest(),
         "candidate_count": candidate_count,
         "include_example": True,
         "response_format": "json",
-        "max_output_tokens": 128,
+        "max_output_tokens": 128 if provider == "ollama" else 256,
         "sandbox_timeout_seconds": 2.0,
         "model_timeout_seconds": model_timeout,
         "protocol_version": PROTOCOL_VERSION,
@@ -582,19 +626,34 @@ def main() -> None:
     parser.add_argument("--aliases", type=Path, default=DEFAULT_ALIASES)
     parser.add_argument("--output", type=Path, default=DEFAULT_OUTPUT)
     parser.add_argument("--markdown-output", type=Path, default=DEFAULT_MD_OUTPUT)
-    parser.add_argument("--model", default="qwen2.5:1.5b", help="Modelo para ReAct (ej. qwen2.5:1.5b o qwen2.5-coder:1.5b)")
-    parser.add_argument("--provider", choices=("ollama", "gemini"), default="ollama")
+    parser.add_argument(
+        "--model",
+        help="ID del modelo en el proveedor elegido",
+    )
+    parser.add_argument(
+        "--provider",
+        choices=("ollama", "gemini", "litellm"),
+        default="ollama",
+    )
     parser.add_argument("--ollama-url", default="http://localhost:11434")
+    parser.add_argument(
+        "--api-base",
+        help="URL base opcional para un endpoint personalizado de LiteLLM",
+    )
+    parser.add_argument(
+        "--api-key-env",
+        help="Variable de entorno que contiene la clave API (no se guarda en el reporte)",
+    )
     parser.add_argument("--model-timeout", type=float, default=120.0)
     parser.add_argument(
         "--input-price-per-million",
         type=float,
-        help="Precio USD por millón de tokens de entrada para estimar costo Gemini",
+        help="Precio USD por millón de tokens de entrada para estimar costo externo",
     )
     parser.add_argument(
         "--output-price-per-million",
         type=float,
-        help="Precio USD por millón de tokens de salida para estimar costo Gemini",
+        help="Precio USD por millón de tokens de salida para estimar costo externo",
     )
     parser.add_argument("--threads", type=int, default=None, help="Hilos de CPU para PyTorch/FAISS")
     parser.add_argument("--num-thread", type=int, default=None, help="Parámetro num_thread enviado a Ollama")
@@ -623,8 +682,8 @@ def main() -> None:
     for price in (args.input_price_per_million, args.output_price_per_million):
         if price is not None and price < 0:
             parser.error("Token prices must be non-negative")
-    if args.provider != "gemini" and args.input_price_per_million is not None:
-        parser.error("Token price options are only available with --provider gemini")
+    if args.provider == "ollama" and args.input_price_per_million is not None:
+        parser.error("Token price options apply only to external API providers")
     if args.threads is not None and args.threads <= 0:
         parser.error("--threads must be positive")
     if args.num_thread is not None and args.num_thread <= 0:
@@ -637,6 +696,29 @@ def main() -> None:
         parser.error("--hybrid-alpha must be between 0.0 and 1.0")
     if args.over_retrieve_k <= 0:
         parser.error("--over-retrieve-k must be positive")
+
+    default_models = {
+        "ollama": "qwen2.5:1.5b",
+        "gemini": "gemini-3.8-flash",
+    }
+    model_id = args.model or default_models.get(args.provider)
+    if not model_id:
+        parser.error("--model is required for the litellm provider")
+    if args.provider == "gemini" and "/" not in model_id:
+        model_id = f"gemini/{model_id}"
+    api_base = (
+        args.ollama_url
+        if args.provider == "ollama"
+        else args.api_base
+    )
+    key_env = args.api_key_env or (
+        "GEMINI_API_KEY"
+        if args.provider == "gemini"
+        else "MODEL_API_KEY"
+    )
+    api_key = os.environ.get(key_env) if args.provider != "ollama" else None
+    if args.provider != "ollama" and not args.mock and not api_key:
+        parser.error(f"--provider {args.provider} requires {key_env} in the environment")
 
     configure_cpu_threads(args.threads)
 
@@ -669,11 +751,8 @@ def main() -> None:
                 "Expected fixed capacity split of 86 development and 36 test"
             )
 
-    gemini_api_key = os.environ.get("GEMINI_API_KEY")
-    if args.provider == "gemini" and not args.mock and not gemini_api_key:
-        parser.error("--provider gemini requires GEMINI_API_KEY in the environment")
     ollama_info = (
-        ollama_metadata(args.ollama_url, args.model)
+        ollama_metadata(args.ollama_url, model_id)
         if args.provider == "ollama" and not args.mock
         else None
     )
@@ -681,8 +760,11 @@ def main() -> None:
     sandbox = None if disable_sandbox else AutoSandbox(force_backend="bubblewrap")
     sandbox_backend = sandbox.backend_name if sandbox else ("not_used_mock" if args.mock else "disabled_no_sandbox")
     fingerprint = checkpoint_fingerprint(
-        model=args.model,
+        model=model_id,
         provider=args.provider,
+        api_base_fingerprint=hashlib.sha256(
+            (api_base or "").encode("utf-8")
+        ).hexdigest(),
         ollama=ollama_info,
         sandbox_backend=sandbox_backend,
         capacities_path=args.capacities,
@@ -698,6 +780,11 @@ def main() -> None:
         hybrid_alpha=args.hybrid_alpha,
         deduplicate_commands=args.deduplicate_commands,
         over_retrieve_k=args.over_retrieve_k,
+        model_fallbacks=(
+            gemini_fallback_model_ids(model_id)
+            if args.provider == "gemini"
+            else ()
+        ),
     )
     checkpoint_path = args.checkpoint or args.output.with_suffix(
         args.output.suffix + ".partial.json"
@@ -715,7 +802,10 @@ def main() -> None:
         if len(set(completed_ids)) != len(completed_ids):
             raise ValueError(f"Checkpoint contains duplicate query records: {checkpoint_path}")
 
-    print(f"[Evaluator] Iniciando evaluación ReAct con modelo: {args.model}")
+    print(
+        f"[Evaluator] Iniciando evaluación con "
+        f"{args.provider}/{model_id}"
+    )
     print(
         f"[Evaluator] Total de consultas: {len(queries)} "
         f"(partición: {args.partition}); ya completadas: {len(records)}"
@@ -750,19 +840,19 @@ def main() -> None:
         resolver = _ThreadSafeResolver(resolver, retrieval_lock)
 
     if args.mock:
-        agent = MockReactAgent(retriever, resolver, model_id=args.model)
+        agent = MockReactAgent(retriever, resolver, model_id=model_id)
     else:
         agent = ReactCommandAgent(
             retriever=retriever,
             command_resolver=resolver,
             sandbox=sandbox,
-            model_id=args.model,
-            api_base=f"{args.ollama_url.rstrip('/')}/v1",
+            model_id=model_id,
+            api_base=api_base or "",
             timeout=args.model_timeout,
             num_thread=args.num_thread,
             candidate_count=args.candidate_count,
             provider=args.provider,
-            gemini_api_key=gemini_api_key,
+            api_key=api_key,
         )
 
     def _log_record(idx: int, rec: dict[str, Any]) -> None:
@@ -788,7 +878,9 @@ def main() -> None:
             f"[{idx}/{len(queries)}] {status_sym} "
             f"({rec['language']}/{rec['partition']}) "
             f"{rec['query'][:40]}... -> {rec['selected_base_command']} "
-            f"(command={'correct' if rec['selected_command_correct'] else 'incorrect'}, "
+            f"(model={rec.get('model_id') or 'no-response'}, "
+            f"provider_requests={rec['provider_request_count']}, "
+            f"command={'correct' if rec['selected_command_correct'] else 'incorrect'}, "
             f"source={selection_source}, json={response_status}, "
             f"{rec['latency_s']}s, {sandbox_status})",
             flush=True,
@@ -840,6 +932,14 @@ def main() -> None:
                 args.input_price_per_million,
                 args.output_price_per_million,
             ),
+            "model_usage": dict(
+                sorted(
+                    Counter(
+                        record.get("model_id") or "no_model_response"
+                        for record in part_recs
+                    ).items()
+                )
+            ),
             "language_metrics": {
                 "en": compute_metrics(
                     en_recs,
@@ -856,11 +956,23 @@ def main() -> None:
         }
 
     report = {
-        "schema_version": 2,
+        "schema_version": 3,
         "kind": "structured_command_selection_evaluation",
         "metadata": {
-            "model": args.model,
+            "model": model_id,
             "provider": args.provider,
+            "model_fallbacks": (
+                list(gemini_fallback_model_ids(model_id))
+                if args.provider == "gemini"
+                else []
+            ),
+            "model_failover_policy": (
+                GEMINI_FAILOVER_POLICY if args.provider == "gemini" else None
+            ),
+            "api_key_env": key_env if args.provider != "ollama" else None,
+            "api_base_sha256": hashlib.sha256(
+                (api_base or "").encode("utf-8")
+            ).hexdigest(),
             "mock_mode": args.mock,
             "evaluated_at": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
             "total_queries": len(records),
@@ -881,7 +993,8 @@ def main() -> None:
             "over_retrieve_k": args.over_retrieve_k,
             "protocol_version": PROTOCOL_VERSION,
             "acceptance_criteria_status": (
-                "not_automatically_evaluated; sandbox success only means exit code 0"
+                "run evaluation/evaluate_functional_judge.py separately; "
+                "sandbox success alone does not establish task completion"
             ),
             "provenance": {
                 "capacities_sha256": sha256_file(args.capacities),

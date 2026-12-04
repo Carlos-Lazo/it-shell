@@ -123,6 +123,12 @@ class TestEvaluateReactPipeline(unittest.TestCase):
             "partition": "development",
             "category": "filesystem",
             "relevant_commands": ["mkdir"],
+            "capability_id": "filesystem.mkdir",
+            "expected_function": "Create nested directories",
+            "required_inputs": ["directory path"],
+            "acceptance_criteria": ["The nested path exists after the command."],
+            "must_not_assume": ["an unspecified path"],
+            "clarification_required_when": ["the directory path is missing"],
         }
 
         rec = evaluate_query(query_item, mock_agent, mock_resolver)
@@ -136,6 +142,11 @@ class TestEvaluateReactPipeline(unittest.TestCase):
         self.assertFalse(rec["fallback_used"])
         self.assertEqual(rec["input_tokens"], 110)
         self.assertEqual(rec["output_tokens"], 9)
+        self.assertEqual(
+            rec["task_context"]["acceptance_criteria"],
+            ["The nested path exists after the command."],
+        )
+        self.assertEqual(rec["trace"]["schema_version"], 1)
 
     def test_evaluate_query_runs_final_proposal_and_records_exit_status(self) -> None:
         mock_agent = MagicMock()
@@ -221,10 +232,12 @@ class TestEvaluateReactPipeline(unittest.TestCase):
             "partitions": {
                 "development": {
                     "metrics": metrics,
+                    "model_usage": {"gemini/gemini-3.1-flash-lite": 1},
                     "language_metrics": {"es": metrics},
                 },
                 "test": {
                     "metrics": metrics,
+                    "model_usage": {"qwen2.5:1.5b": 1},
                     "language_metrics": {"en": metrics},
                 },
             },
@@ -240,6 +253,7 @@ class TestEvaluateReactPipeline(unittest.TestCase):
         self.assertIn("100.0%", md)
         self.assertIn("Tokens entrada / salida", md)
         self.assertIn("Costo API estimado", md)
+        self.assertIn("gemini/gemini-3.1-flash-lite", md)
 
     def test_thread_safe_wrappers_and_configure_cpu_threads(self) -> None:
         import threading

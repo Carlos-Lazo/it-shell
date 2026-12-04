@@ -2,12 +2,11 @@
 
 from __future__ import annotations
 
-import io
-import json
 import unittest
 from unittest.mock import MagicMock
 
 from semantic_search_engine.agent.models import ReactAgentResult
+from semantic_search_engine.agent.providers import ModelResponse
 from semantic_search_engine.agent.service import AgentService
 from semantic_search_engine.agent.smol_agent import ReactCommandAgent
 from semantic_search_engine.agent.tools import (
@@ -114,7 +113,7 @@ class TestReactCommandAgent(unittest.TestCase):
             sandbox=self.mock_sandbox,
         )
         agent._request_selection = MagicMock(
-            return_value=(
+            return_value=ModelResponse(
                 '{"selected_index":1,'
                 '"explanation":"Crea los directorios padres."}'
             )
@@ -132,6 +131,10 @@ class TestReactCommandAgent(unittest.TestCase):
             result.candidate_aliases,
             ["filesystem:1871", "filesystem:1868"],
         )
+        self.assertEqual(len(result.candidate_details), 2)
+        self.assertEqual(result.model_provider, "ollama")
+        self.assertEqual(len(result.step_logs), 3)
+        self.assertEqual(result.to_dict()["step_logs"][0]["tool_name"], "retrieve_candidates")
         self.mock_retriever.retrieve.assert_called_once_with(
             "create nested directories",
             top_k=5,
@@ -150,7 +153,7 @@ class TestReactCommandAgent(unittest.TestCase):
             command_resolver=self.mock_resolver,
             sandbox=self.mock_sandbox,
         )
-        agent._request_selection = MagicMock(return_value="not json")
+        agent._request_selection = MagicMock(return_value=ModelResponse("not json"))
 
         result = agent.run("create nested directories")
 
@@ -174,7 +177,7 @@ class TestReactCommandAgent(unittest.TestCase):
             sandbox=self.mock_sandbox,
         )
         agent._request_selection = MagicMock(
-            return_value=(
+            return_value=ModelResponse(
                 '{"selected_index":9,'
                 '"explanation":"Out of range index"}'
             )
@@ -222,7 +225,9 @@ class TestReactCommandAgent(unittest.TestCase):
             sandbox=self.mock_sandbox,
         )
         agent._request_selection = MagicMock(
-            return_value='{"selected_index":null,"explanation":"Ninguno aplica."}'
+            return_value=ModelResponse(
+                '{"selected_index":null,"explanation":"Ninguno aplica."}'
+            )
         )
 
         result = agent.run("create nested directories")
@@ -260,63 +265,44 @@ class TestReactCommandAgent(unittest.TestCase):
             num_thread=24,
         )
         with unittest.mock.patch(
-            "semantic_search_engine.agent.smol_agent.urlopen",
+            "semantic_search_engine.agent.providers.urlopen",
             side_effect=fake_urlopen,
         ):
             agent._request_selection("list files", [])
 
         self.assertEqual(captured["payload"]["options"]["num_thread"], 24)
 
-    def test_gemini_request_uses_structured_json_and_records_usage(self) -> None:
-        captured: dict[str, object] = {}
-        payload = {
-            "candidates": [
-                {
-                    "content": {
-                        "parts": [
-                            {
-                                "text": (
-                                    '{"selected_index":1,'
-                                    '"explanation":"Matches the request."}'
-                                )
-                            }
-                        ]
-                    }
-                }
-            ],
-            "usageMetadata": {
-                "promptTokenCount": 150,
-                "candidatesTokenCount": 12,
-            },
-        }
-
-        def fake_urlopen(request, timeout=30.0):
-            captured["url"] = request.full_url
-            captured["headers"] = request.headers
-            captured["payload"] = json.loads(request.data.decode("utf-8"))
-            return io.BytesIO(json.dumps(payload).encode("utf-8"))
-
+    def test_gemini_provider_uses_common_structured_model_contract(self) -> None:
+        provider = MagicMock()
+        provider.provider_name = "gemini"
+        provider.abstention_value = None
+        provider.generate_json.return_value = MagicMock(
+            text='{"selected_index":1,"explanation":"Matches the request."}',
+            input_tokens=150,
+            output_tokens=12,
+            model_id="gemini/gemini-3.8-flash",
+            provider_request_count=1,
+        )
         agent = ReactCommandAgent(
             retriever=self.mock_retriever,
             command_resolver=self.mock_resolver,
             model_id="gemini-3.8-flash",
             provider="gemini",
             gemini_api_key="test-key",
+            provider_client=provider,
         )
-        with unittest.mock.patch(
-            "semantic_search_engine.agent.smol_agent.urlopen",
-            side_effect=fake_urlopen,
-        ):
-            content = agent._request_selection("list files", [])
+        response = agent._request_selection("list files", [])
 
-        self.assertIn("gemini-3.8-flash:generateContent", captured["url"])
-        self.assertEqual(captured["headers"]["X-goog-api-key"], "test-key")
-        self.assertEqual(captured["payload"]["generationConfig"]["responseMimeType"], "application/json")
+        provider.generate_json.assert_called_once()
+        self.assertEqual(
+            provider.generate_json.call_args.kwargs["user_content"],
+            '{"query": "list files", "candidates": []}',
+        )
         self.assertEqual(agent.input_tokens, 150)
         self.assertEqual(agent.output_tokens, 12)
-        self.assertIn('"selected_index":1', content)
+        self.assertIn('"selected_index":1', response.text)
 
-    def test_gemini_zero_selection_is_normalized_to_abstention(self) -> None:
+    def test_gemini_json_null_selection_is_an_abstention(self) -> None:
         self.mock_retriever.retrieve.return_value = [("filesystem:1871", 0.88)]
         self.mock_resolver.resolve.return_value = DummyDoc(
             "mkdir -p [DIRECTORIO]",
@@ -330,7 +316,9 @@ class TestReactCommandAgent(unittest.TestCase):
             gemini_api_key="test-key",
         )
         agent._request_selection = MagicMock(
-            return_value='{"selected_index":0,"explanation":"No match."}'
+            return_value=ModelResponse(
+                '{"selected_index":null,"explanation":"No match."}'
+            )
         )
 
         result = agent.run("request unrelated to directories")
@@ -339,7 +327,7 @@ class TestReactCommandAgent(unittest.TestCase):
         self.assertTrue(result.structured_response_valid)
 
     def test_gemini_requires_api_key(self) -> None:
-        with self.assertRaisesRegex(ValueError, "GEMINI_API_KEY"):
+        with self.assertRaisesRegex(ValueError, "API key"):
             ReactCommandAgent(
                 retriever=self.mock_retriever,
                 command_resolver=self.mock_resolver,

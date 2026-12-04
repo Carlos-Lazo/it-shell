@@ -30,6 +30,7 @@ natural y los presenta como propuestas de comandos o secuencias de CLI.
 | `pipeline_builder_service` | Resolución de aliases, selección de propuestas y validación. |
 | `prompt_builder_service` | Contexto de aclaraciones ante datos faltantes o advertencias. |
 | `response_formatter_service` | Formateo de salida para los consumidores del motor. |
+| `agent` | Selección estructurada sobre candidatos recuperados con Ollama o proveedores externos vía LiteLLM. |
 | `llm` | Backend opcional de Ollama para análisis/selección y explicación estructurados. |
 | `mcp` | Servidor Model Context Protocol para búsqueda, planificación y validación. |
 
@@ -70,6 +71,40 @@ Ollama local disponible y el modelo configurado descargado. El backend puede
 seleccionar entre candidatos recuperados y producir una explicación; la
 plantilla final del comando permanece bajo control determinista y atraviesa
 `ProposalValidator`.
+
+Para usar un proveedor externo, elija `react` y configure el proveedor, modelo
+y nombre de la variable de entorno que contiene la clave API:
+
+```yaml
+assistant: react
+model_provider: gemini
+model_id: gemini-3.8-flash
+model_api_key_env: GEMINI_API_KEY
+model_timeout: 45
+```
+
+La clave debe estar disponible en el entorno del proceso; no se pasa como
+argumento ni se guarda en el archivo de configuración. También puede elegir el
+proveedor y modelo para una sola consulta:
+
+```bash
+it-shell "find large files" \
+  --assistant react \
+  --model-provider gemini \
+  --model gemini-3.8-flash \
+  --api-key-env GEMINI_API_KEY
+```
+
+`GEMINI_API_KEY` debe estar definida localmente antes de ejecutar el comando.
+Para otros proveedores soportados por LiteLLM, use
+`--model-provider litellm --model proveedor/modelo --api-key-env NOMBRE_DE_VARIABLE`.
+`--api-base` permite configurar endpoints personalizados. Sin `--assistant
+react`, los overrides del modelo se rechazan para evitar ignorarlos por error.
+Ante HTTP 503, Gemini prueba hasta cinco solicitudes por modelo, en orden:
+`gemini-3.8-flash`, `gemini-3.1-flash-lite` y `gemini-4-hydrogen`, con pausas
+crecientes entre intentos. Ante HTTP 429 cambia inmediatamente al siguiente
+modelo, sin insistir sobre una cuota agotada. El reporte de evaluación indica
+qué modelo respondió cada consulta; otros errores no activan el failover.
 
 ## Uso desde la CLI
 

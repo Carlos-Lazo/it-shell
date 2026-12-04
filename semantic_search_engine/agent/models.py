@@ -36,6 +36,11 @@ class ReactAgentResult:
     fallback_reason: str | None = None
     model_call_count: int = 0
     candidate_aliases: list[str] = field(default_factory=list)
+    candidate_details: list[dict[str, Any]] = field(default_factory=list)
+    model_provider: str | None = None
+    model_id: str | None = None
+    provider_request_count: int = 0
+    raw_model_response: str | None = None
     input_tokens: int | None = None
     output_tokens: int | None = None
 
@@ -52,11 +57,26 @@ class ReactAgentResult:
             "sandbox_backend": self.sandbox_backend,
             "fallback_used": self.fallback_used,
             "error": self.error,
+            "step_logs": [
+                {
+                    "step_number": step.step_number,
+                    "thought": step.thought,
+                    "tool_name": step.tool_name,
+                    "tool_input": step.tool_input,
+                    "observation": step.observation,
+                }
+                for step in self.step_logs
+            ],
             "structured_response_valid": self.structured_response_valid,
             "model_selection_valid": self.model_selection_valid,
             "fallback_reason": self.fallback_reason,
             "model_call_count": self.model_call_count,
             "candidate_aliases": self.candidate_aliases,
+            "candidate_details": self.candidate_details,
+            "model_provider": self.model_provider,
+            "model_id": self.model_id,
+            "provider_request_count": self.provider_request_count,
+            "raw_model_response": self.raw_model_response,
             "input_tokens": self.input_tokens,
             "output_tokens": self.output_tokens,
         }

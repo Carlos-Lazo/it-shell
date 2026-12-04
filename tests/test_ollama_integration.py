@@ -39,6 +39,9 @@ def test_config_defaults_to_rules_and_reads_ollama_settings(tmp_path):
     defaults = load_config(write_config(tmp_path / "defaults"))
     assert defaults.assistant_backend == "rules"
     assert defaults.ollama_model == "qwen2.5:1.5b"
+    assert defaults.model_provider == "ollama"
+    assert defaults.model_id == "qwen2.5:1.5b"
+    assert defaults.model_api_base == "http://localhost:11434"
 
     configured = load_config(write_config(
         tmp_path / "configured",
@@ -53,6 +56,25 @@ def test_config_defaults_to_rules_and_reads_ollama_settings(tmp_path):
     assert configured.ollama_timeout == 12
 
 
+def test_config_reads_external_model_settings(tmp_path):
+    config = load_config(
+        write_config(
+            tmp_path,
+            assistant="react",
+            model_provider="gemini",
+            model_id="gemini-3.8-flash",
+            model_api_key_env="GEMINI_API_KEY",
+            model_timeout=90,
+        )
+    )
+
+    assert config.model_provider == "gemini"
+    assert config.model_id == "gemini-3.8-flash"
+    assert config.model_api_key_env == "GEMINI_API_KEY"
+    assert config.model_api_base is None
+    assert config.model_timeout == 90
+
+
 @pytest.mark.parametrize(
     ("config_values", "message"),
     [
@@ -60,6 +82,9 @@ def test_config_defaults_to_rules_and_reads_ollama_settings(tmp_path):
         ({"ollama_model": ""}, "ollama_model debe ser"),
         ({"ollama_base_url": ""}, "ollama_base_url debe ser"),
         ({"ollama_timeout": 0}, "ollama_timeout debe ser"),
+        ({"model_provider": "unknown"}, "model_provider debe ser"),
+        ({"model_provider": "litellm"}, "model_id es obligatorio"),
+        ({"model_timeout": 0}, "model_timeout debe ser"),
     ],
 )
 def test_config_rejects_invalid_assistant_settings(tmp_path, config_values, message):
@@ -84,11 +109,11 @@ def test_bootstrap_wires_one_ollama_assistant_to_retrieval_selection_and_explana
     with (
         patch("semantic_search_engine.bootstrap.load_config", return_value=config),
         patch("semantic_search_engine.bootstrap.SentenceTransformerEncoder"),
-        patch("semantic_search_engine.bootstrap.FaissRetriever"),
+        patch("semantic_search_engine.bootstrap.FaissRetriever") as retriever_factory,
         patch("semantic_search_engine.bootstrap.RetrievalService") as retrieval_service,
         patch("semantic_search_engine.bootstrap.IdentityReranker"),
         patch("semantic_search_engine.bootstrap.RerankerService"),
-        patch("semantic_search_engine.bootstrap.CommandResolver"),
+        patch("semantic_search_engine.bootstrap.CommandResolver") as resolver_factory,
         patch("semantic_search_engine.bootstrap.PipelineBuilder"),
         patch("semantic_search_engine.bootstrap.ProposalValidator"),
         patch("semantic_search_engine.bootstrap.PipelineBuilderService") as pipeline_service,
@@ -123,6 +148,52 @@ def test_bootstrap_rejects_invalid_assistant_override():
     with patch("semantic_search_engine.bootstrap.load_config", return_value=config):
         with pytest.raises(ValueError, match="assistant_backend debe ser"):
             create_engine(MagicMock(), assistant_backend="invalid")
+
+
+def test_bootstrap_wires_external_provider_and_reads_api_key_from_environment(monkeypatch):
+    config = EngineConfig(
+        index_path=MagicMock(),
+        aliases_path=MagicMock(),
+        corpus_path=MagicMock(),
+        embedding_model="local-model",
+        reranker_model=None,
+        retrieval_top_k=15,
+        selection=SelectionConfig(0.45, 0.04, 3),
+        assistant_backend="react",
+        model_provider="gemini",
+        model_id="gemini-3.8-flash",
+        model_api_key_env="GEMINI_API_KEY",
+        model_timeout=90,
+    )
+    monkeypatch.setenv("GEMINI_API_KEY", "test-api-key")
+    with (
+        patch("semantic_search_engine.bootstrap.load_config", return_value=config),
+        patch("semantic_search_engine.bootstrap.SentenceTransformerEncoder"),
+        patch("semantic_search_engine.bootstrap.FaissRetriever") as retriever_factory,
+        patch("semantic_search_engine.bootstrap.RetrievalService"),
+        patch("semantic_search_engine.bootstrap.IdentityReranker"),
+        patch("semantic_search_engine.bootstrap.RerankerService"),
+        patch("semantic_search_engine.bootstrap.CommandResolver") as resolver_factory,
+        patch("semantic_search_engine.bootstrap.PipelineBuilder"),
+        patch("semantic_search_engine.bootstrap.ProposalValidator"),
+        patch("semantic_search_engine.bootstrap.PipelineBuilderService"),
+        patch("semantic_search_engine.bootstrap.PromptBuilder"),
+        patch("semantic_search_engine.bootstrap.PromptBuilderService"),
+        patch("semantic_search_engine.bootstrap.ResponseFormatterService"),
+        patch("semantic_search_engine.agent.ReactCommandAgent") as agent_factory,
+        patch("semantic_search_engine.agent.AgentService"),
+    ):
+        create_engine(MagicMock())
+
+    agent_factory.assert_called_once_with(
+        retriever=retriever_factory.return_value,
+        command_resolver=resolver_factory.return_value,
+        model_id="gemini-3.8-flash",
+        provider="gemini",
+        api_key="test-api-key",
+        api_base=None,
+        timeout=90,
+    )
 
 
 def test_retrieval_uses_assistant_search_query_without_changing_deterministic_plan():

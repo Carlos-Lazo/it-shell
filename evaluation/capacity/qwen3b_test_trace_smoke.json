@@ -1,0 +1,2209 @@
+{
+  "schema_version": 3,
+  "kind": "structured_command_selection_evaluation",
+  "metadata": {
+    "model": "qwen2.5:3b",
+    "provider": "ollama",
+    "model_fallbacks": [],
+    "model_failover_policy": null,
+    "api_key_env": null,
+    "api_base_sha256": "7866d63830422cd421667c95360eaf1d8819f6f603bd2d479450e06cf01cb023",
+    "mock_mode": false,
+    "evaluated_at": "2026-12-04T01:24:00Z",
+    "total_queries": 10,
+    "dev_queries": 0,
+    "test_queries": 10,
+    "partition_requested": "test",
+    "ollama": {
+      "version": "0.40.13",
+      "model": "qwen2.5:3b",
+      "digest": "357c53fb659c5076de1d65ccb0b397446227b71a42be9d1603d46168015c9e4b",
+      "size_bytes": 1929912432
+    },
+    "input_price_per_million_usd": null,
+    "output_price_per_million_usd": null,
+    "sandbox_backend": "bubblewrap",
+    "sandbox_timeout_seconds": 2.0,
+    "model_timeout_seconds": 300.0,
+    "selection_mode": "single_turn_structured_json",
+    "candidate_count": 10,
+    "retrieval_mode": "hybrid_rrf",
+    "hybrid_alpha": 0.5,
+    "deduplicate_commands": true,
+    "over_retrieve_k": 50,
+    "protocol_version": 8,
+    "acceptance_criteria_status": "run evaluation/evaluate_functional_judge.py separately; sandbox success alone does not establish task completion",
+    "provenance": {
+      "capacities_sha256": "08d171c82026de816915f42648883219f4dfda09b13a8de2c3d6ee36c5f9cb46",
+      "index_sha256": "55deb62cb7cb6b6f771e83a4aba42e1e0b491e56cfbdc515fe5ecf1dd1a6cd4d",
+      "aliases_sha256": "d7b3826c25d26ab7872c9a551712144b8f1292c2f34328504fca0aba7d227f72",
+      "corpus_sha256": {
+        "c programming.yaml": "ab830a7494a27ededb5af86780f98b4741ca1786e44594ddf71b53439fff64eb",
+        "cryptography.yaml": "f7466a674abe308ceeb27481b38c9cd65a9e76b9df5d7e883053118369fdfd9c",
+        "docker.yaml": "18f781ac507d273d45a3cd0b4a4535d251f9109449a6d20b64e4593ad74b7cba",
+        "filesystem.yaml": "5bf85b27cfa15ab2bac4fee48606a5e9e45f64fd4d60f4a824a609de4b4ebe65",
+        "git.yaml": "cfaca497a9d1b52b11c3fc337f219447b37676140d1a6383f2c55b743cf05d40",
+        "hardwaremanagement.yaml": "e11f6c1cf83b1c2bfac7bdad5a43e2453903d04fd01d6b547422de806adbf5a7",
+        "keyboard.yaml": "6f623947596eebad4fd208649808d40929e1f8a25bab95a8096551d695c079ea",
+        "misc.yaml": "0f13a9f3aea6e390d8e4471105f74dd5bdf01ae0fa7186950bc97c9717525df9",
+        "networking.yaml": "41a63019669ab2ecd1127b7f8056dd12d6e90b5adda4d21686bf3f216ed1eab4",
+        "processmanagement.yaml": "a48470248f357a10ab08153ec842747a415ee1e6b3152ee5f3c7bb2403400498",
+        "security.yaml": "0e3b25aceb30449049a1e2341f664ca00c5e6db6c810388417375b1e18943e79",
+        "shellprogramming.yaml": "ced8f0e57979c50f32778c1b3709d325c61806abb5f35a48fb571354fbc400df",
+        "textprocessing.yaml": "b2e0302c45767016fb218cae24bf4fad5122236d5872733e473b06f94a6162fc",
+        "usergroup.yaml": "8cac903183c5442cc7e0208fe5872b8daee93fee967be1921ef022177f963e09"
+      },
+      "embedding_model": "BAAI/bge-m3"
+    }
+  },
+  "overall_metrics": {
+    "queries": 10,
+    "correct_selections": 4,
+    "accuracy": 0.4,
+    "correct_proposals": 4,
+    "proposal_accuracy": 0.4,
+    "retrieval_hit_count": 8,
+    "retrieval_hit_rate": 0.8,
+    "model_accuracy_given_retrieval_hit": 0.5,
+    "model_call_count": 10,
+    "provider_request_count": 10,
+    "structured_response_valid_count": 10,
+    "structured_response_valid_rate": 1.0,
+    "model_selection_valid_count": 10,
+    "model_selection_valid_rate": 1.0,
+    "model_selected_query_count": 10,
+    "model_selected_correct_count": 4,
+    "model_selection_accuracy": 0.4,
+    "fallback_correct_count": 0,
+    "fallback_selection_accuracy": 0.0,
+    "sandbox_attempt_count": 10,
+    "sandbox_attempt_rate": 1.0,
+    "sandbox_execution_success_count": 3,
+    "sandbox_execution_success_rate": 0.3,
+    "fallback_count": 0,
+    "fallback_rate": 0.0,
+    "fallback_reasons": {},
+    "avg_latency_s": 48.74,
+    "avg_sandbox_execution_latency_s": 0.21,
+    "avg_end_to_end_latency_s": 48.95,
+    "input_tokens_total": 9928,
+    "output_tokens_total": 433,
+    "estimated_cost_usd": null
+  },
+  "partitions": {
+    "development": {
+      "metrics": {
+        "queries": 0,
+        "correct_selections": 0,
+        "accuracy": 0.0,
+        "correct_proposals": 0,
+        "proposal_accuracy": 0.0,
+        "retrieval_hit_count": 0,
+        "retrieval_hit_rate": 0.0,
+        "model_accuracy_given_retrieval_hit": 0.0,
+        "model_call_count": 0,
+        "provider_request_count": 0,
+        "structured_response_valid_count": 0,
+        "structured_response_valid_rate": 0.0,
+        "model_selection_valid_count": 0,
+        "model_selection_valid_rate": 0.0,
+        "model_selected_query_count": 0,
+        "model_selected_correct_count": 0,
+        "model_selection_accuracy": 0.0,
+        "fallback_correct_count": 0,
+        "fallback_selection_accuracy": 0.0,
+        "sandbox_attempt_count": 0,
+        "sandbox_attempt_rate": 0.0,
+        "sandbox_execution_success_count": 0,
+        "sandbox_execution_success_rate": 0.0,
+        "fallback_count": 0,
+        "fallback_rate": 0.0,
+        "fallback_reasons": {},
+        "avg_latency_s": 0.0,
+        "avg_sandbox_execution_latency_s": 0.0,
+        "avg_end_to_end_latency_s": 0.0,
+        "input_tokens_total": 0,
+        "output_tokens_total": 0,
+        "estimated_cost_usd": null
+      },
+      "model_usage": {},
+      "language_metrics": {
+        "en": {
+          "queries": 0,
+          "correct_selections": 0,
+          "accuracy": 0.0,
+          "correct_proposals": 0,
+          "proposal_accuracy": 0.0,
+          "retrieval_hit_count": 0,
+          "retrieval_hit_rate": 0.0,
+          "model_accuracy_given_retrieval_hit": 0.0,
+          "model_call_count": 0,
+          "provider_request_count": 0,
+          "structured_response_valid_count": 0,
+          "structured_response_valid_rate": 0.0,
+          "model_selection_valid_count": 0,
+          "model_selection_valid_rate": 0.0,
+          "model_selected_query_count": 0,
+          "model_selected_correct_count": 0,
+          "model_selection_accuracy": 0.0,
+          "fallback_correct_count": 0,
+          "fallback_selection_accuracy": 0.0,
+          "sandbox_attempt_count": 0,
+          "sandbox_attempt_rate": 0.0,
+          "sandbox_execution_success_count": 0,
+          "sandbox_execution_success_rate": 0.0,
+          "fallback_count": 0,
+          "fallback_rate": 0.0,
+          "fallback_reasons": {},
+          "avg_latency_s": 0.0,
+          "avg_sandbox_execution_latency_s": 0.0,
+          "avg_end_to_end_latency_s": 0.0,
+          "input_tokens_total": 0,
+          "output_tokens_total": 0,
+          "estimated_cost_usd": null
+        },
+        "es": {
+          "queries": 0,
+          "correct_selections": 0,
+          "accuracy": 0.0,
+          "correct_proposals": 0,
+          "proposal_accuracy": 0.0,
+          "retrieval_hit_count": 0,
+          "retrieval_hit_rate": 0.0,
+          "model_accuracy_given_retrieval_hit": 0.0,
+          "model_call_count": 0,
+          "provider_request_count": 0,
+          "structured_response_valid_count": 0,
+          "structured_response_valid_rate": 0.0,
+          "model_selection_valid_count": 0,
+          "model_selection_valid_rate": 0.0,
+          "model_selected_query_count": 0,
+          "model_selected_correct_count": 0,
+          "model_selection_accuracy": 0.0,
+          "fallback_correct_count": 0,
+          "fallback_selection_accuracy": 0.0,
+          "sandbox_attempt_count": 0,
+          "sandbox_attempt_rate": 0.0,
+          "sandbox_execution_success_count": 0,
+          "sandbox_execution_success_rate": 0.0,
+          "fallback_count": 0,
+          "fallback_rate": 0.0,
+          "fallback_reasons": {},
+          "avg_latency_s": 0.0,
+          "avg_sandbox_execution_latency_s": 0.0,
+          "avg_end_to_end_latency_s": 0.0,
+          "input_tokens_total": 0,
+          "output_tokens_total": 0,
+          "estimated_cost_usd": null
+        }
+      },
+      "queries": []
+    },
+    "test": {
+      "metrics": {
+        "queries": 10,
+        "correct_selections": 4,
+        "accuracy": 0.4,
+        "correct_proposals": 4,
+        "proposal_accuracy": 0.4,
+        "retrieval_hit_count": 8,
+        "retrieval_hit_rate": 0.8,
+        "model_accuracy_given_retrieval_hit": 0.5,
+        "model_call_count": 10,
+        "provider_request_count": 10,
+        "structured_response_valid_count": 10,
+        "structured_response_valid_rate": 1.0,
+        "model_selection_valid_count": 10,
+        "model_selection_valid_rate": 1.0,
+        "model_selected_query_count": 10,
+        "model_selected_correct_count": 4,
+        "model_selection_accuracy": 0.4,
+        "fallback_correct_count": 0,
+        "fallback_selection_accuracy": 0.0,
+        "sandbox_attempt_count": 10,
+        "sandbox_attempt_rate": 1.0,
+        "sandbox_execution_success_count": 3,
+        "sandbox_execution_success_rate": 0.3,
+        "fallback_count": 0,
+        "fallback_rate": 0.0,
+        "fallback_reasons": {},
+        "avg_latency_s": 48.74,
+        "avg_sandbox_execution_latency_s": 0.21,
+        "avg_end_to_end_latency_s": 48.95,
+        "input_tokens_total": 9928,
+        "output_tokens_total": 433,
+        "estimated_cost_usd": null
+      },
+      "model_usage": {
+        "qwen2.5:3b": 10
+      },
+      "language_metrics": {
+        "en": {
+          "queries": 6,
+          "correct_selections": 2,
+          "accuracy": 0.3333,
+          "correct_proposals": 2,
+          "proposal_accuracy": 0.3333,
+          "retrieval_hit_count": 5,
+          "retrieval_hit_rate": 0.8333,
+          "model_accuracy_given_retrieval_hit": 0.4,
+          "model_call_count": 6,
+          "provider_request_count": 6,
+          "structured_response_valid_count": 6,
+          "structured_response_valid_rate": 1.0,
+          "model_selection_valid_count": 6,
+          "model_selection_valid_rate": 1.0,
+          "model_selected_query_count": 6,
+          "model_selected_correct_count": 2,
+          "model_selection_accuracy": 0.3333,
+          "fallback_correct_count": 0,
+          "fallback_selection_accuracy": 0.0,
+          "sandbox_attempt_count": 6,
+          "sandbox_attempt_rate": 1.0,
+          "sandbox_execution_success_count": 2,
+          "sandbox_execution_success_rate": 0.3333,
+          "fallback_count": 0,
+          "fallback_rate": 0.0,
+          "fallback_reasons": {},
+          "avg_latency_s": 35.75,
+          "avg_sandbox_execution_latency_s": 0.01,
+          "avg_end_to_end_latency_s": 35.76,
+          "input_tokens_total": 5715,
+          "output_tokens_total": 269,
+          "estimated_cost_usd": null
+        },
+        "es": {
+          "queries": 4,
+          "correct_selections": 2,
+          "accuracy": 0.5,
+          "correct_proposals": 2,
+          "proposal_accuracy": 0.5,
+          "retrieval_hit_count": 3,
+          "retrieval_hit_rate": 0.75,
+          "model_accuracy_given_retrieval_hit": 0.6667,
+          "model_call_count": 4,
+          "provider_request_count": 4,
+          "structured_response_valid_count": 4,
+          "structured_response_valid_rate": 1.0,
+          "model_selection_valid_count": 4,
+          "model_selection_valid_rate": 1.0,
+          "model_selected_query_count": 4,
+          "model_selected_correct_count": 2,
+          "model_selection_accuracy": 0.5,
+          "fallback_correct_count": 0,
+          "fallback_selection_accuracy": 0.0,
+          "sandbox_attempt_count": 4,
+          "sandbox_attempt_rate": 1.0,
+          "sandbox_execution_success_count": 1,
+          "sandbox_execution_success_rate": 0.25,
+          "fallback_count": 0,
+          "fallback_rate": 0.0,
+          "fallback_reasons": {},
+          "avg_latency_s": 68.22,
+          "avg_sandbox_execution_latency_s": 0.51,
+          "avg_end_to_end_latency_s": 68.74,
+          "input_tokens_total": 4213,
+          "output_tokens_total": 164,
+          "estimated_cost_usd": null
+        }
+      },
+      "queries": [
+        {
+          "id": "grep.read_patterns_from_file::1",
+          "query": "buscar en un archivo las líneas que coincidan con los patrones guardados en otro archivo",
+          "language": "es",
+          "partition": "test",
+          "category": "filesystem",
+          "capability_id": "grep.read_patterns_from_file",
+          "relevant_commands": [
+            "grep"
+          ],
+          "task_context": {
+            "expected_function": "Leer patrones, uno por línea, desde un archivo y buscar coincidencias con ellos.",
+            "required_inputs": [
+              "archivo que contiene los patrones",
+              "archivo o entrada donde buscar"
+            ],
+            "acceptance_criteria": [
+              "Encuentra líneas que coinciden con cualquiera de los patrones.",
+              "Puede combinar patrones del archivo con patrones indicados explícitamente.",
+              "Un archivo de patrones vacío no produce coincidencias."
+            ],
+            "must_not_assume": [],
+            "clarification_required_when": []
+          },
+          "proposed_command": "comm",
+          "selected_alias": "textprocessing:260",
+          "selected_base_command": "comm",
+          "selected_command_correct": false,
+          "proposed_base_command": "comm",
+          "proposed_command_correct": false,
+          "retrieval_hit": false,
+          "explanation": "rgrep es el comando más adecuado para buscar líneas que coincidan con patrones en un archivo dentro de otro archivo",
+          "model_id": "qwen2.5:3b",
+          "model_call_count": 1,
+          "provider_request_count": 1,
+          "structured_response_valid": true,
+          "model_selection_valid": true,
+          "fallback_reason": null,
+          "input_tokens": 776,
+          "output_tokens": 44,
+          "candidate_aliases": [
+            "security:1671",
+            "textprocessing:3210",
+            "security:248",
+            "textprocessing:2248",
+            "security:435",
+            "textprocessing:260",
+            "processmanagement:2589",
+            "textprocessing:423",
+            "keyboard:583",
+            "textprocessing:2327"
+          ],
+          "final_command_sandbox_attempted": true,
+          "final_command_sandbox_success": false,
+          "final_command_sandbox_exit_code": 1,
+          "final_command_sandbox_timed_out": false,
+          "final_command_sandbox_backend": "bubblewrap",
+          "final_command_sandbox_stdout": "",
+          "final_command_sandbox_stderr": "comm: missing operand\nTry 'comm --help' for more information.\n",
+          "acceptance_criteria_status": "not_automatically_evaluated",
+          "fallback_used": false,
+          "agent_error": null,
+          "trace": {
+            "schema_version": 1,
+            "model_provider": "ollama",
+            "model_id": "qwen2.5:3b",
+            "steps_taken": 3,
+            "tools_called": [],
+            "candidate_details": [
+              {
+                "index": 1,
+                "alias": "security:1671",
+                "command": "see",
+                "intent": "execute programs via en- tries in the mailcap file",
+                "score": 0.0082,
+                "example": "see"
+              },
+              {
+                "index": 2,
+                "alias": "textprocessing:3210",
+                "command": "zipgrep",
+                "intent": "search files in a ZIP archive for lines matching a pattern",
+                "score": 0.0082,
+                "example": "zipgrep"
+              },
+              {
+                "index": 3,
+                "alias": "security:248",
+                "command": "compose",
+                "intent": "execute programs via en- tries in the mailcap file",
+                "score": 0.0081,
+                "example": "compose"
+              },
+              {
+                "index": 4,
+                "alias": "textprocessing:2248",
+                "command": "ptargrep",
+                "intent": "Apply pattern matching to the contents of files in a tar archive",
+                "score": 0.0081,
+                "example": "ptargrep"
+              },
+              {
+                "index": 5,
+                "alias": "security:435",
+                "command": "edit",
+                "intent": "execute programs via en- tries in the mailcap file",
+                "score": 0.0079,
+                "example": "edit"
+              },
+              {
+                "index": 6,
+                "alias": "textprocessing:260",
+                "command": "comm",
+                "intent": "compare two sorted files line by line",
+                "score": 0.0079,
+                "example": "comm"
+              },
+              {
+                "index": 7,
+                "alias": "processmanagement:2589",
+                "command": "run-mailcap",
+                "intent": "execute programs via en- tries in the mailcap file",
+                "score": 0.0078,
+                "example": "run-mailcap"
+              },
+              {
+                "index": 8,
+                "alias": "textprocessing:423",
+                "command": "diff",
+                "intent": "compare files line by line",
+                "score": 0.0078,
+                "example": "diff"
+              },
+              {
+                "index": 9,
+                "alias": "keyboard:583",
+                "command": "mogrify",
+                "intent": "lightness rescaling using sigmoidal contrast en- hancement",
+                "score": 0.0077,
+                "example": "mogrify -sigmoidal-contrast geometry"
+              },
+              {
+                "index": 10,
+                "alias": "textprocessing:2327",
+                "command": "rgrep",
+                "intent": "print lines that match patterns",
+                "score": 0.0077,
+                "example": "rgrep"
+              }
+            ],
+            "step_logs": [
+              {
+                "step_number": 1,
+                "thought": null,
+                "tool_name": "retrieve_candidates",
+                "tool_input": {
+                  "query": "buscar en un archivo las líneas que coincidan con los patrones guardados en otro archivo",
+                  "top_k": 10
+                },
+                "observation": "[{\"index\": 1, \"alias\": \"security:1671\", \"command\": \"see\", \"intent\": \"execute programs via en- tries in the mailcap file\", \"score\": 0.0082, \"example\": \"see\"}, {\"index\": 2, \"alias\": \"textprocessing:3210\", \"command\": \"zipgrep\", \"intent\": \"search files in a ZIP archive for lines matching a pattern\", \"score\": 0.0082, \"example\": \"zipgrep\"}, {\"index\": 3, \"alias\": \"security:248\", \"command\": \"compose\", \"intent\": \"execute programs via en- tries in the mailcap file\", \"score\": 0.0081, \"example\": \"compose\"}, {\"index\": 4, \"alias\": \"textprocessing:2248\", \"command\": \"ptargrep\", \"intent\": \"Apply pattern matching to the contents of files in a tar archive\", \"score\": 0.0081, \"example\": \"ptargrep\"}, {\"index\": 5, \"alias\": \"security:435\", \"command\": \"edit\", \"intent\": \"execute programs via en- tries in the mailcap file\", \"score\": 0.0079, \"example\": \"edit\"}, {\"index\": 6, \"alias\": \"textprocessing:260\", \"command\": \"comm\", \"intent\": \"compare two sorted files line by line\", \"score\": 0.0079, \"example\": \"comm\"}, {\"index\": 7, \"alias\": \"processmanagement:2589\", \"command\": \"run-mailcap\", \"intent\": \"execute programs via en- tries in the mailcap file\", \"score\": 0.0078, \"example\": \"run-mailcap\"}, {\"index\": 8, \"alias\": \"textprocessing:423\", \"command\": \"diff\", \"intent\": \"compare files line by line\", \"score\": 0.0078, \"example\": \"diff\"}, {\"index\": 9, \"alias\": \"keyboard:583\", \"command\": \"mogrify\", \"intent\": \"lightness rescaling using sigmoidal contrast en- hancement\", \"score\": 0.0077, \"example\": \"mogrify -sigmoidal-contrast geometry\"}, {\"index\": 10, \"alias\": \"textprocessing:2327\", \"command\": \"rgrep\", \"intent\": \"print lines that match patterns\", \"score\": 0.0077, \"example\": \"rgrep\"}]"
+              },
+              {
+                "step_number": 2,
+                "thought": null,
+                "tool_name": "model:ollama",
+                "tool_input": {
+                  "model_id": "qwen2.5:3b",
+                  "candidate_count": 10
+                },
+                "observation": "{\n    \"selected_index\": 6,\n    \"explanation\": \"rgrep es el comando más adecuado para buscar líneas que coincidan con patrones en un archivo dentro de otro archivo\"\n}"
+              },
+              {
+                "step_number": 3,
+                "thought": null,
+                "tool_name": "validate_selection",
+                "tool_input": {
+                  "selected_index": 6
+                },
+                "observation": "selected candidate index is valid"
+              }
+            ],
+            "raw_model_response": "{\n    \"selected_index\": 6,\n    \"explanation\": \"rgrep es el comando más adecuado para buscar líneas que coincidan con patrones en un archivo dentro de otro archivo\"\n}"
+          },
+          "latency_s": 79.98,
+          "sandbox_execution_latency_s": 0.03,
+          "end_to_end_latency_s": 80.01
+        },
+        {
+          "id": "grep.read_patterns_from_file::2",
+          "query": "find matching lines in a log using a list of patterns from a file",
+          "language": "en",
+          "partition": "test",
+          "category": "filesystem",
+          "capability_id": "grep.read_patterns_from_file",
+          "relevant_commands": [
+            "grep"
+          ],
+          "task_context": {
+            "expected_function": "Leer patrones, uno por línea, desde un archivo y buscar coincidencias con ellos.",
+            "required_inputs": [
+              "archivo que contiene los patrones",
+              "archivo o entrada donde buscar"
+            ],
+            "acceptance_criteria": [
+              "Encuentra líneas que coinciden con cualquiera de los patrones.",
+              "Puede combinar patrones del archivo con patrones indicados explícitamente.",
+              "Un archivo de patrones vacío no produce coincidencias."
+            ],
+            "must_not_assume": [],
+            "clarification_required_when": []
+          },
+          "proposed_command": "fgrep",
+          "selected_alias": "filesystem:842",
+          "selected_base_command": "fgrep",
+          "selected_command_correct": false,
+          "proposed_base_command": "fgrep",
+          "proposed_command_correct": false,
+          "retrieval_hit": true,
+          "explanation": "fgrep reads patterns from a file and searches for them in the input, which matches the user's request to find matching lines in a log using a list of patterns from a file.",
+          "model_id": "qwen2.5:3b",
+          "model_call_count": 1,
+          "provider_request_count": 1,
+          "structured_response_valid": true,
+          "model_selection_valid": true,
+          "fallback_reason": null,
+          "input_tokens": 1004,
+          "output_tokens": 54,
+          "candidate_aliases": [
+            "filesystem:547",
+            "filesystem:681",
+            "textprocessing:3210",
+            "filesystem:419",
+            "filesystem:842",
+            "filesystem:735",
+            "filesystem:1085",
+            "filesystem:2555",
+            "textprocessing:3225",
+            "textprocessing:386"
+          ],
+          "final_command_sandbox_attempted": true,
+          "final_command_sandbox_success": false,
+          "final_command_sandbox_exit_code": 2,
+          "final_command_sandbox_timed_out": false,
+          "final_command_sandbox_backend": "bubblewrap",
+          "final_command_sandbox_stdout": "",
+          "final_command_sandbox_stderr": "Usage: grep [OPTION]... PATTERNS [FILE]...\nTry 'grep --help' for more information.\n",
+          "acceptance_criteria_status": "not_automatically_evaluated",
+          "fallback_used": false,
+          "agent_error": null,
+          "trace": {
+            "schema_version": 1,
+            "model_provider": "ollama",
+            "model_id": "qwen2.5:3b",
+            "steps_taken": 3,
+            "tools_called": [],
+            "candidate_details": [
+              {
+                "index": 1,
+                "alias": "filesystem:547",
+                "command": "diff",
+                "intent": "exclude files that match any pattern in FILE",
+                "score": 0.0141,
+                "example": "diff -X, --exclude-from=FILE"
+              },
+              {
+                "index": 2,
+                "alias": "filesystem:681",
+                "command": "du",
+                "intent": "exclude files that match any pattern in FILE",
+                "score": 0.0141,
+                "example": "du -X, --exclude-from=FILE"
+              },
+              {
+                "index": 3,
+                "alias": "textprocessing:3210",
+                "command": "zipgrep",
+                "intent": "search files in a ZIP archive for lines matching a pattern",
+                "score": 0.0138,
+                "example": "zipgrep"
+              },
+              {
+                "index": 4,
+                "alias": "filesystem:419",
+                "command": "cpio",
+                "intent": "Read additional patterns specifying filenames to extract or list from FILE.",
+                "score": 0.0137,
+                "example": "cpio -E, --pattern-file=FILE"
+              },
+              {
+                "index": 5,
+                "alias": "filesystem:842",
+                "command": "fgrep",
+                "intent": "Obtain patterns from FILE, one per line.  If this option is used multiple times or is combined with  the  -e  (--regexp)  option, search  for  all  patterns  given.  The empty file contains zero patterns, and therefore matches nothing.",
+                "score": 0.0135,
+                "example": "fgrep -f FILE, --file=FILE"
+              },
+              {
+                "index": 6,
+                "alias": "filesystem:735",
+                "command": "egrep",
+                "intent": "Obtain patterns from FILE, one per line.  If this option is used multiple times or is combined with  the  -e  (--regexp)  option, search  for  all  patterns  given.  The empty file contains zero patterns, and therefore matches nothing.",
+                "score": 0.0133,
+                "example": "egrep -f FILE, --file=FILE"
+              },
+              {
+                "index": 7,
+                "alias": "filesystem:1085",
+                "command": "grep",
+                "intent": "Obtain patterns from FILE, one per line.  If this option is used multiple times or is combined with  the  -e  (--regexp)  option, search  for  all  patterns  given.  The empty file contains zero patterns, and therefore matches nothing.",
+                "score": 0.0133,
+                "example": "grep -f FILE, --file=FILE"
+              },
+              {
+                "index": 8,
+                "alias": "filesystem:2555",
+                "command": "rgrep",
+                "intent": "Obtain patterns from FILE, one per line.  If this option is used multiple times or is combined with  the  -e  (--regexp)  option, search  for  all  patterns  given.  The empty file contains zero patterns, and therefore matches nothing.",
+                "score": 0.0132,
+                "example": "rgrep -f FILE, --file=FILE"
+              },
+              {
+                "index": 9,
+                "alias": "textprocessing:3225",
+                "command": "zstdgrep",
+                "intent": "print lines matching a pattern in zstandard-compressed files",
+                "score": 0.0128,
+                "example": "zstdgrep"
+              },
+              {
+                "index": 10,
+                "alias": "textprocessing:386",
+                "command": "csplit",
+                "intent": "suppress the lines matching PATTERN",
+                "score": 0.0098,
+                "example": "csplit --suppress-matched"
+              }
+            ],
+            "step_logs": [
+              {
+                "step_number": 1,
+                "thought": null,
+                "tool_name": "retrieve_candidates",
+                "tool_input": {
+                  "query": "find matching lines in a log using a list of patterns from a file",
+                  "top_k": 10
+                },
+                "observation": "[{\"index\": 1, \"alias\": \"filesystem:547\", \"command\": \"diff\", \"intent\": \"exclude files that match any pattern in FILE\", \"score\": 0.0141, \"example\": \"diff -X, --exclude-from=FILE\"}, {\"index\": 2, \"alias\": \"filesystem:681\", \"command\": \"du\", \"intent\": \"exclude files that match any pattern in FILE\", \"score\": 0.0141, \"example\": \"du -X, --exclude-from=FILE\"}, {\"index\": 3, \"alias\": \"textprocessing:3210\", \"command\": \"zipgrep\", \"intent\": \"search files in a ZIP archive for lines matching a pattern\", \"score\": 0.0138, \"example\": \"zipgrep\"}, {\"index\": 4, \"alias\": \"filesystem:419\", \"command\": \"cpio\", \"intent\": \"Read additional patterns specifying filenames to extract or list from FILE.\", \"score\": 0.0137, \"example\": \"cpio -E, --pattern-file=FILE\"}, {\"index\": 5, \"alias\": \"filesystem:842\", \"command\": \"fgrep\", \"intent\": \"Obtain patterns from FILE, one per line.  If this option is used multiple times or is combined with  the  -e  (--regexp)  option, search  for  all  patterns  given.  The empty file contains zero patterns, and therefore matches nothing.\", \"score\": 0.0135, \"example\": \"fgrep -f FILE, --file=FILE\"}, {\"index\": 6, \"alias\": \"filesystem:735\", \"command\": \"egrep\", \"intent\": \"Obtain patterns from FILE, one per line.  If this option is used multiple times or is combined with  the  -e  (--regexp)  option, search  for  all  patterns  given.  The empty file contains zero patterns, and therefore matches nothing.\", \"score\": 0.0133, \"example\": \"egrep -f FILE, --file=FILE\"}, {\"index\": 7, \"alias\": \"filesystem:1085\", \"command\": \"grep\", \"intent\": \"Obtain patterns from FILE, one per line.  If this option is used multiple times or is combined with  the  -e  (--regexp)  option, search  for  all  patterns  given.  The empty file contains zero patterns, and therefore matches nothing.\", \"score\": 0.0133, \"example\": \"grep -f FILE, --file=FILE\"}, {\"index\": 8, \"alias\": \"filesystem:2555\", \"command\": \"rgrep\", \"intent\": \"Obtain patterns from FILE, one per line.  If this option is used multiple times or is combined with  the  -e  (--regexp)  option, search  for  all  patterns  given.  The empty file contains zero patterns, and therefore matches nothing.\", \"score\": 0.0132, \"example\": \"rgrep -f FILE, --file=FILE\"}, {\"index\": 9, \"alias\": \"textprocessing:3225\", \"command\": \"zstdgrep\", \"intent\": \"print lines matching a pattern in zstandard-compressed files\", \"score\": 0.0128, \"example\": \"zstdgrep\"}, {\"index\": 10, \"alias\": \"textprocessing:386\", \"command\": \"csplit\", \"intent\": \"suppress the lines matching PATTERN\", \"score\": 0.0098, \"example\": \"csplit --suppress-matched\"}]"
+              },
+              {
+                "step_number": 2,
+                "thought": null,
+                "tool_name": "model:ollama",
+                "tool_input": {
+                  "model_id": "qwen2.5:3b",
+                  "candidate_count": 10
+                },
+                "observation": "{\n    \"selected_index\": 5,\n    \"explanation\": \"fgrep reads patterns from a file and searches for them in the input, which matches the user's request to find matching lines in a log using a list of patterns from a file.\"\n}"
+              },
+              {
+                "step_number": 3,
+                "thought": null,
+                "tool_name": "validate_selection",
+                "tool_input": {
+                  "selected_index": 5
+                },
+                "observation": "selected candidate index is valid"
+              }
+            ],
+            "raw_model_response": "{\n    \"selected_index\": 5,\n    \"explanation\": \"fgrep reads patterns from a file and searches for them in the input, which matches the user's request to find matching lines in a log using a list of patterns from a file.\"\n}"
+          },
+          "latency_s": 11.69,
+          "sandbox_execution_latency_s": 0.01,
+          "end_to_end_latency_s": 11.7
+        },
+        {
+          "id": "grep.read_patterns_from_file::3",
+          "query": "search with several expressions listed one per line in a pattern file",
+          "language": "en",
+          "partition": "test",
+          "category": "filesystem",
+          "capability_id": "grep.read_patterns_from_file",
+          "relevant_commands": [
+            "grep"
+          ],
+          "task_context": {
+            "expected_function": "Leer patrones, uno por línea, desde un archivo y buscar coincidencias con ellos.",
+            "required_inputs": [
+              "archivo que contiene los patrones",
+              "archivo o entrada donde buscar"
+            ],
+            "acceptance_criteria": [
+              "Encuentra líneas que coinciden con cualquiera de los patrones.",
+              "Puede combinar patrones del archivo con patrones indicados explícitamente.",
+              "Un archivo de patrones vacío no produce coincidencias."
+            ],
+            "must_not_assume": [],
+            "clarification_required_when": []
+          },
+          "proposed_command": "grep",
+          "selected_alias": "filesystem:1085",
+          "selected_base_command": "grep",
+          "selected_command_correct": true,
+          "proposed_base_command": "grep",
+          "proposed_command_correct": true,
+          "retrieval_hit": true,
+          "explanation": "grep is the closest match to the user's request for searching with patterns from a file, one per line.",
+          "model_id": "qwen2.5:3b",
+          "model_call_count": 1,
+          "provider_request_count": 1,
+          "structured_response_valid": true,
+          "model_selection_valid": true,
+          "fallback_reason": null,
+          "input_tokens": 1023,
+          "output_tokens": 39,
+          "candidate_aliases": [
+            "filesystem:1085",
+            "filesystem:735",
+            "filesystem:2555",
+            "filesystem:842",
+            "textprocessing:3210",
+            "filesystem:3022",
+            "filesystem:419",
+            "filesystem:1865",
+            "textprocessing:3169",
+            "textprocessing:3168"
+          ],
+          "final_command_sandbox_attempted": true,
+          "final_command_sandbox_success": false,
+          "final_command_sandbox_exit_code": 2,
+          "final_command_sandbox_timed_out": false,
+          "final_command_sandbox_backend": "bubblewrap",
+          "final_command_sandbox_stdout": "",
+          "final_command_sandbox_stderr": "Usage: grep [OPTION]... PATTERNS [FILE]...\nTry 'grep --help' for more information.\n",
+          "acceptance_criteria_status": "not_automatically_evaluated",
+          "fallback_used": false,
+          "agent_error": null,
+          "trace": {
+            "schema_version": 1,
+            "model_provider": "ollama",
+            "model_id": "qwen2.5:3b",
+            "steps_taken": 3,
+            "tools_called": [],
+            "candidate_details": [
+              {
+                "index": 1,
+                "alias": "filesystem:1085",
+                "command": "grep",
+                "intent": "Obtain patterns from FILE, one per line.  If this option is used multiple times or is combined with  the  -e  (--regexp)  option, search  for  all  patterns  given.  The empty file contains zero patterns, and therefore matches nothing.",
+                "score": 0.0142,
+                "example": "grep -f FILE, --file=FILE"
+              },
+              {
+                "index": 2,
+                "alias": "filesystem:735",
+                "command": "egrep",
+                "intent": "Obtain patterns from FILE, one per line.  If this option is used multiple times or is combined with  the  -e  (--regexp)  option, search  for  all  patterns  given.  The empty file contains zero patterns, and therefore matches nothing.",
+                "score": 0.0142,
+                "example": "egrep -f FILE, --file=FILE"
+              },
+              {
+                "index": 3,
+                "alias": "filesystem:2555",
+                "command": "rgrep",
+                "intent": "Obtain patterns from FILE, one per line.  If this option is used multiple times or is combined with  the  -e  (--regexp)  option, search  for  all  patterns  given.  The empty file contains zero patterns, and therefore matches nothing.",
+                "score": 0.0141,
+                "example": "rgrep -f FILE, --file=FILE"
+              },
+              {
+                "index": 4,
+                "alias": "filesystem:842",
+                "command": "fgrep",
+                "intent": "Obtain patterns from FILE, one per line.  If this option is used multiple times or is combined with  the  -e  (--regexp)  option, search  for  all  patterns  given.  The empty file contains zero patterns, and therefore matches nothing.",
+                "score": 0.014,
+                "example": "fgrep -f FILE, --file=FILE"
+              },
+              {
+                "index": 5,
+                "alias": "textprocessing:3210",
+                "command": "zipgrep",
+                "intent": "search files in a ZIP archive for lines matching a pattern",
+                "score": 0.0139,
+                "example": "zipgrep"
+              },
+              {
+                "index": 6,
+                "alias": "filesystem:3022",
+                "command": "unsquashfs",
+                "intent": "list of directories or files to extract. One per line.",
+                "score": 0.0139,
+                "example": "unsquashfs -extract-file FILE"
+              },
+              {
+                "index": 7,
+                "alias": "filesystem:419",
+                "command": "cpio",
+                "intent": "Read additional patterns specifying filenames to extract or list from FILE.",
+                "score": 0.0119,
+                "example": "cpio -E, --pattern-file=FILE"
+              },
+              {
+                "index": 8,
+                "alias": "filesystem:1865",
+                "command": "mimetype",
+                "intent": "Read the names of the files to be examined from the file 'namefile' (one per line) before the argument list.",
+                "score": 0.0117,
+                "example": "mimetype -f namefile, --namefile=namefile"
+              },
+              {
+                "index": 9,
+                "alias": "textprocessing:3169",
+                "command": "xzgrep",
+                "intent": "search compressed files for a regular expression",
+                "score": 0.0081,
+                "example": "xzgrep"
+              },
+              {
+                "index": 10,
+                "alias": "textprocessing:3168",
+                "command": "xzfgrep",
+                "intent": "search compressed files for a regular expression",
+                "score": 0.0079,
+                "example": "xzfgrep"
+              }
+            ],
+            "step_logs": [
+              {
+                "step_number": 1,
+                "thought": null,
+                "tool_name": "retrieve_candidates",
+                "tool_input": {
+                  "query": "search with several expressions listed one per line in a pattern file",
+                  "top_k": 10
+                },
+                "observation": "[{\"index\": 1, \"alias\": \"filesystem:1085\", \"command\": \"grep\", \"intent\": \"Obtain patterns from FILE, one per line.  If this option is used multiple times or is combined with  the  -e  (--regexp)  option, search  for  all  patterns  given.  The empty file contains zero patterns, and therefore matches nothing.\", \"score\": 0.0142, \"example\": \"grep -f FILE, --file=FILE\"}, {\"index\": 2, \"alias\": \"filesystem:735\", \"command\": \"egrep\", \"intent\": \"Obtain patterns from FILE, one per line.  If this option is used multiple times or is combined with  the  -e  (--regexp)  option, search  for  all  patterns  given.  The empty file contains zero patterns, and therefore matches nothing.\", \"score\": 0.0142, \"example\": \"egrep -f FILE, --file=FILE\"}, {\"index\": 3, \"alias\": \"filesystem:2555\", \"command\": \"rgrep\", \"intent\": \"Obtain patterns from FILE, one per line.  If this option is used multiple times or is combined with  the  -e  (--regexp)  option, search  for  all  patterns  given.  The empty file contains zero patterns, and therefore matches nothing.\", \"score\": 0.0141, \"example\": \"rgrep -f FILE, --file=FILE\"}, {\"index\": 4, \"alias\": \"filesystem:842\", \"command\": \"fgrep\", \"intent\": \"Obtain patterns from FILE, one per line.  If this option is used multiple times or is combined with  the  -e  (--regexp)  option, search  for  all  patterns  given.  The empty file contains zero patterns, and therefore matches nothing.\", \"score\": 0.014, \"example\": \"fgrep -f FILE, --file=FILE\"}, {\"index\": 5, \"alias\": \"textprocessing:3210\", \"command\": \"zipgrep\", \"intent\": \"search files in a ZIP archive for lines matching a pattern\", \"score\": 0.0139, \"example\": \"zipgrep\"}, {\"index\": 6, \"alias\": \"filesystem:3022\", \"command\": \"unsquashfs\", \"intent\": \"list of directories or files to extract. One per line.\", \"score\": 0.0139, \"example\": \"unsquashfs -extract-file FILE\"}, {\"index\": 7, \"alias\": \"filesystem:419\", \"command\": \"cpio\", \"intent\": \"Read additional patterns specifying filenames to extract or list from FILE.\", \"score\": 0.0119, \"example\": \"cpio -E, --pattern-file=FILE\"}, {\"index\": 8, \"alias\": \"filesystem:1865\", \"command\": \"mimetype\", \"intent\": \"Read the names of the files to be examined from the file 'namefile' (one per line) before the argument list.\", \"score\": 0.0117, \"example\": \"mimetype -f namefile, --namefile=namefile\"}, {\"index\": 9, \"alias\": \"textprocessing:3169\", \"command\": \"xzgrep\", \"intent\": \"search compressed files for a regular expression\", \"score\": 0.0081, \"example\": \"xzgrep\"}, {\"index\": 10, \"alias\": \"textprocessing:3168\", \"command\": \"xzfgrep\", \"intent\": \"search compressed files for a regular expression\", \"score\": 0.0079, \"example\": \"xzfgrep\"}]"
+              },
+              {
+                "step_number": 2,
+                "thought": null,
+                "tool_name": "model:ollama",
+                "tool_input": {
+                  "model_id": "qwen2.5:3b",
+                  "candidate_count": 10
+                },
+                "observation": "{\n    \"selected_index\": 1,\n    \"explanation\": \"grep is the closest match to the user's request for searching with patterns from a file, one per line.\"\n}"
+              },
+              {
+                "step_number": 3,
+                "thought": null,
+                "tool_name": "validate_selection",
+                "tool_input": {
+                  "selected_index": 1
+                },
+                "observation": "selected candidate index is valid"
+              }
+            ],
+            "raw_model_response": "{\n    \"selected_index\": 1,\n    \"explanation\": \"grep is the closest match to the user's request for searching with patterns from a file, one per line.\"\n}"
+          },
+          "latency_s": 7.05,
+          "sandbox_execution_latency_s": 0.01,
+          "end_to_end_latency_s": 7.06
+        },
+        {
+          "id": "filesystem.egrep_extended_pattern_matching::1",
+          "query": "buscar líneas que coincidan con un patrón extendido en un archivo",
+          "language": "es",
+          "partition": "test",
+          "category": "filesystem",
+          "capability_id": "filesystem.egrep_extended_pattern_matching",
+          "relevant_commands": [
+            "egrep"
+          ],
+          "task_context": {
+            "expected_function": "Buscar coincidencias de patrones extendidos en archivos de texto.",
+            "required_inputs": [
+              "patrón extendido",
+              "archivo o entrada donde buscar"
+            ],
+            "acceptance_criteria": [
+              "La búsqueda interpreta el patrón con la sintaxis de expresiones regulares extendidas, no como texto literal.",
+              "Se muestran las líneas de la entrada que coinciden con el patrón y no se incluyen líneas que no coinciden.",
+              "Si no hay coincidencias, el resultado indica que no se encontraron líneas sin presentar un error de ejecución."
+            ],
+            "must_not_assume": [
+              "que el patrón es simple o literal"
+            ],
+            "clarification_required_when": [
+              "no se puede determinar el patrón a buscar"
+            ]
+          },
+          "proposed_command": "grep",
+          "selected_alias": "textprocessing:909",
+          "selected_base_command": "grep",
+          "selected_command_correct": false,
+          "proposed_base_command": "grep",
+          "proposed_command_correct": false,
+          "retrieval_hit": true,
+          "explanation": "grep es el comando más adecuado para buscar líneas que coincidan con un patrón en un archivo",
+          "model_id": "qwen2.5:3b",
+          "model_call_count": 1,
+          "provider_request_count": 1,
+          "structured_response_valid": true,
+          "model_selection_valid": true,
+          "fallback_reason": null,
+          "input_tokens": 1051,
+          "output_tokens": 41,
+          "candidate_aliases": [
+            "processmanagement:394",
+            "textprocessing:3210",
+            "textprocessing:2327",
+            "usergroup:1865",
+            "textprocessing:909",
+            "usergroup:1862",
+            "textprocessing:739",
+            "usergroup:1864",
+            "processmanagement:2421",
+            "textprocessing:619"
+          ],
+          "final_command_sandbox_attempted": true,
+          "final_command_sandbox_success": false,
+          "final_command_sandbox_exit_code": 2,
+          "final_command_sandbox_timed_out": false,
+          "final_command_sandbox_backend": "bubblewrap",
+          "final_command_sandbox_stdout": "",
+          "final_command_sandbox_stderr": "Usage: grep [OPTION]... PATTERNS [FILE]...\nTry 'grep --help' for more information.\n",
+          "acceptance_criteria_status": "not_automatically_evaluated",
+          "fallback_used": false,
+          "agent_error": null,
+          "trace": {
+            "schema_version": 1,
+            "model_provider": "ollama",
+            "model_id": "qwen2.5:3b",
+            "steps_taken": 3,
+            "tools_called": [],
+            "candidate_details": [
+              {
+                "index": 1,
+                "alias": "processmanagement:394",
+                "command": "curl",
+                "intent": "tent  or transfer encodings and instead makes them passed on un- altered, raw. Providing --raw multiple times has no extra effect.  Disable  it again with --no-raw. Example: curl --raw https://example.com See also --tr-encoding.",
+                "score": 0.0082,
+                "example": "curl --raw  (HTTP) When used, it disables all internal HTTP decoding of con-"
+              },
+              {
+                "index": 2,
+                "alias": "textprocessing:3210",
+                "command": "zipgrep",
+                "intent": "search files in a ZIP archive for lines matching a pattern",
+                "score": 0.0082,
+                "example": "zipgrep"
+              },
+              {
+                "index": 3,
+                "alias": "textprocessing:2327",
+                "command": "rgrep",
+                "intent": "print lines that match patterns",
+                "score": 0.0081,
+                "example": "rgrep"
+              },
+              {
+                "index": 4,
+                "alias": "usergroup:1865",
+                "command": "xdg-mime",
+                "intent": "mode can be user or system. In user mode the file is (un)installed for the current user only. In system mode the file is (un)installed for all users on the system. Usually only root is allowed to install in system mode. The default is to use system mode when called by root and to use user mode when called by a non-root user.",
+                "score": 0.0081,
+                "example": "xdg-mime --mode mode"
+              },
+              {
+                "index": 5,
+                "alias": "textprocessing:909",
+                "command": "grep",
+                "intent": "print lines that match patterns",
+                "score": 0.0079,
+                "example": "grep"
+              },
+              {
+                "index": 6,
+                "alias": "usergroup:1862",
+                "command": "xdg-desktop-menu",
+                "intent": "mode can be user or system. In user mode the file is (un)installed for the current user only. In system mode the file is (un)installed for all users on the system. Usually only root is allowed to install in system mode. The default is to use system mode when called by root and to use user mode when called by a non-root user.",
+                "score": 0.0079,
+                "example": "xdg-desktop-menu --mode mode"
+              },
+              {
+                "index": 7,
+                "alias": "textprocessing:739",
+                "command": "fgrep",
+                "intent": "print lines that match patterns",
+                "score": 0.0078,
+                "example": "fgrep"
+              },
+              {
+                "index": 8,
+                "alias": "usergroup:1864",
+                "command": "xdg-icon-resource",
+                "intent": "mode can be user or system. In user mode the file is (un)installed for the current user only. In system mode the file is (un)installed for all users on the system. Usually only root is allowed to install in system mode. The default is to use system mode when called by root and to use user mode when called by a non-root user.",
+                "score": 0.0078,
+                "example": "xdg-icon-resource --mode mode"
+              },
+              {
+                "index": 9,
+                "alias": "processmanagement:2421",
+                "command": "ps2pk",
+                "intent": "known mode\").",
+                "score": 0.0077,
+                "example": "ps2pk -mmodename  A modename such as would be used by METAFONT (default  \"Un-"
+              },
+              {
+                "index": 10,
+                "alias": "textprocessing:619",
+                "command": "egrep",
+                "intent": "print lines that match patterns",
+                "score": 0.0077,
+                "example": "egrep"
+              }
+            ],
+            "step_logs": [
+              {
+                "step_number": 1,
+                "thought": null,
+                "tool_name": "retrieve_candidates",
+                "tool_input": {
+                  "query": "buscar líneas que coincidan con un patrón extendido en un archivo",
+                  "top_k": 10
+                },
+                "observation": "[{\"index\": 1, \"alias\": \"processmanagement:394\", \"command\": \"curl\", \"intent\": \"tent  or transfer encodings and instead makes them passed on un- altered, raw. Providing --raw multiple times has no extra effect.  Disable  it again with --no-raw. Example: curl --raw https://example.com See also --tr-encoding.\", \"score\": 0.0082, \"example\": \"curl --raw  (HTTP) When used, it disables all internal HTTP decoding of con-\"}, {\"index\": 2, \"alias\": \"textprocessing:3210\", \"command\": \"zipgrep\", \"intent\": \"search files in a ZIP archive for lines matching a pattern\", \"score\": 0.0082, \"example\": \"zipgrep\"}, {\"index\": 3, \"alias\": \"textprocessing:2327\", \"command\": \"rgrep\", \"intent\": \"print lines that match patterns\", \"score\": 0.0081, \"example\": \"rgrep\"}, {\"index\": 4, \"alias\": \"usergroup:1865\", \"command\": \"xdg-mime\", \"intent\": \"mode can be user or system. In user mode the file is (un)installed for the current user only. In system mode the file is (un)installed for all users on the system. Usually only root is allowed to install in system mode. The default is to use system mode when called by root and to use user mode when called by a non-root user.\", \"score\": 0.0081, \"example\": \"xdg-mime --mode mode\"}, {\"index\": 5, \"alias\": \"textprocessing:909\", \"command\": \"grep\", \"intent\": \"print lines that match patterns\", \"score\": 0.0079, \"example\": \"grep\"}, {\"index\": 6, \"alias\": \"usergroup:1862\", \"command\": \"xdg-desktop-menu\", \"intent\": \"mode can be user or system. In user mode the file is (un)installed for the current user only. In system mode the file is (un)installed for all users on the system. Usually only root is allowed to install in system mode. The default is to use system mode when called by root and to use user mode when called by a non-root user.\", \"score\": 0.0079, \"example\": \"xdg-desktop-menu --mode mode\"}, {\"index\": 7, \"alias\": \"textprocessing:739\", \"command\": \"fgrep\", \"intent\": \"print lines that match patterns\", \"score\": 0.0078, \"example\": \"fgrep\"}, {\"index\": 8, \"alias\": \"usergroup:1864\", \"command\": \"xdg-icon-resource\", \"intent\": \"mode can be user or system. In user mode the file is (un)installed for the current user only. In system mode the file is (un)installed for all users on the system. Usually only root is allowed to install in system mode. The default is to use system mode when called by root and to use user mode when called by a non-root user.\", \"score\": 0.0078, \"example\": \"xdg-icon-resource --mode mode\"}, {\"index\": 9, \"alias\": \"processmanagement:2421\", \"command\": \"ps2pk\", \"intent\": \"known mode\\\").\", \"score\": 0.0077, \"example\": \"ps2pk -mmodename  A modename such as would be used by METAFONT (default  \\\"Un-\"}, {\"index\": 10, \"alias\": \"textprocessing:619\", \"command\": \"egrep\", \"intent\": \"print lines that match patterns\", \"score\": 0.0077, \"example\": \"egrep\"}]"
+              },
+              {
+                "step_number": 2,
+                "thought": null,
+                "tool_name": "model:ollama",
+                "tool_input": {
+                  "model_id": "qwen2.5:3b",
+                  "candidate_count": 10
+                },
+                "observation": "{\n    \"selected_index\": 5,\n    \"explanation\": \"grep es el comando más adecuado para buscar líneas que coincidan con un patrón en un archivo\"\n}"
+              },
+              {
+                "step_number": 3,
+                "thought": null,
+                "tool_name": "validate_selection",
+                "tool_input": {
+                  "selected_index": 5
+                },
+                "observation": "selected candidate index is valid"
+              }
+            ],
+            "raw_model_response": "{\n    \"selected_index\": 5,\n    \"explanation\": \"grep es el comando más adecuado para buscar líneas que coincidan con un patrón en un archivo\"\n}"
+          },
+          "latency_s": 8.41,
+          "sandbox_execution_latency_s": 0.01,
+          "end_to_end_latency_s": 8.42
+        },
+        {
+          "id": "filesystem.egrep_extended_pattern_matching::2",
+          "query": "find lines in a file that match an extended regular expression",
+          "language": "en",
+          "partition": "test",
+          "category": "filesystem",
+          "capability_id": "filesystem.egrep_extended_pattern_matching",
+          "relevant_commands": [
+            "egrep"
+          ],
+          "task_context": {
+            "expected_function": "Buscar coincidencias de patrones extendidos en archivos de texto.",
+            "required_inputs": [
+              "patrón extendido",
+              "archivo o entrada donde buscar"
+            ],
+            "acceptance_criteria": [
+              "La búsqueda interpreta el patrón con la sintaxis de expresiones regulares extendidas, no como texto literal.",
+              "Se muestran las líneas de la entrada que coinciden con el patrón y no se incluyen líneas que no coinciden.",
+              "Si no hay coincidencias, el resultado indica que no se encontraron líneas sin presentar un error de ejecución."
+            ],
+            "must_not_assume": [
+              "que el patrón es simple o literal"
+            ],
+            "clarification_required_when": [
+              "no se puede determinar el patrón a buscar"
+            ]
+          },
+          "proposed_command": "xzgrep",
+          "selected_alias": "textprocessing:3169",
+          "selected_base_command": "xzgrep",
+          "selected_command_correct": false,
+          "proposed_base_command": "xzgrep",
+          "proposed_command_correct": false,
+          "retrieval_hit": false,
+          "explanation": "xzgrep is used to search for lines in a compressed file that match a regular expression, which is close to the user's request for a non-compressed file search.",
+          "model_id": "qwen2.5:3b",
+          "model_call_count": 1,
+          "provider_request_count": 1,
+          "structured_response_valid": true,
+          "model_selection_valid": true,
+          "fallback_reason": null,
+          "input_tokens": 1086,
+          "output_tokens": 51,
+          "candidate_aliases": [
+            "processmanagement:2598",
+            "filesystem:2309",
+            "textprocessing:3169",
+            "filesystem:2274",
+            "textprocessing:3168",
+            "filesystem:2281",
+            "textprocessing:3167",
+            "security:837",
+            "textprocessing:1485",
+            "filesystem:2295"
+          ],
+          "final_command_sandbox_attempted": true,
+          "final_command_sandbox_success": false,
+          "final_command_sandbox_exit_code": 2,
+          "final_command_sandbox_timed_out": false,
+          "final_command_sandbox_backend": "bubblewrap",
+          "final_command_sandbox_stdout": "",
+          "final_command_sandbox_stderr": "/usr/bin/xzgrep: 159: 1: Missing pattern; try `xzgrep --help' for help\n",
+          "acceptance_criteria_status": "not_automatically_evaluated",
+          "fallback_used": false,
+          "agent_error": null,
+          "trace": {
+            "schema_version": 1,
+            "model_provider": "ollama",
+            "model_id": "qwen2.5:3b",
+            "steps_taken": 3,
+            "tools_called": [],
+            "candidate_details": [
+              {
+                "index": 1,
+                "alias": "processmanagement:2598",
+                "command": "run-parts",
+                "intent": "validate filenames against custom  extended  regular  expression RE.  See the EXAMPLES section for an example.",
+                "score": 0.0105,
+                "example": "run-parts --regex=RE"
+              },
+              {
+                "index": 2,
+                "alias": "filesystem:2309",
+                "command": "phar8.2.phar",
+                "intent": "...            Any number of input files and directories. If -i  is  in use  then  ONLY files and matching the given regular ex- pression are being packed. If -x  is  given  then  files matching that regular expression are NOT being packed. Optional arguments:",
+                "score": 0.0082,
+                "example": "phar8.2.phar -f file        Specifies the phar file to work on."
+              },
+              {
+                "index": 3,
+                "alias": "textprocessing:3169",
+                "command": "xzgrep",
+                "intent": "search compressed files for a regular expression",
+                "score": 0.0082,
+                "example": "xzgrep"
+              },
+              {
+                "index": 4,
+                "alias": "filesystem:2274",
+                "command": "phar.default",
+                "intent": "...            Any number of input files and directories. If -i  is  in use  then  ONLY files and matching the given regular ex- pression are being packed. If -x  is  given  then  files matching that regular expression are NOT being packed. Optional arguments:",
+                "score": 0.0081,
+                "example": "phar.default -f file        Specifies the phar file to work on."
+              },
+              {
+                "index": 5,
+                "alias": "textprocessing:3168",
+                "command": "xzfgrep",
+                "intent": "search compressed files for a regular expression",
+                "score": 0.0081,
+                "example": "xzfgrep"
+              },
+              {
+                "index": 6,
+                "alias": "filesystem:2281",
+                "command": "phar.phar",
+                "intent": "...            Any number of input files and directories. If -i  is  in use  then  ONLY files and matching the given regular ex- pression are being packed. If -x  is  given  then  files matching that regular expression are NOT being packed. Optional arguments:",
+                "score": 0.0079,
+                "example": "phar.phar -f file        Specifies the phar file to work on."
+              },
+              {
+                "index": 7,
+                "alias": "textprocessing:3167",
+                "command": "xzegrep",
+                "intent": "search compressed files for a regular expression",
+                "score": 0.0079,
+                "example": "xzegrep"
+              },
+              {
+                "index": 8,
+                "alias": "security:837",
+                "command": "killall",
+                "intent": "Specify  security  context:  kill only processes having security context that match with given extended regular  expression  pat- tern.   Must  precede other arguments on the command line.  Com- mand names are optional.",
+                "score": 0.0078,
+                "example": "killall -Z, --context"
+              },
+              {
+                "index": 9,
+                "alias": "textprocessing:1485",
+                "command": "lzgrep",
+                "intent": "search compressed files for a regular expression",
+                "score": 0.0078,
+                "example": "lzgrep"
+              },
+              {
+                "index": 10,
+                "alias": "filesystem:2295",
+                "command": "phar.phar8.2",
+                "intent": "...            Any number of input files and directories. If -i  is  in use  then  ONLY files and matching the given regular ex- pression are being packed. If -x  is  given  then  files matching that regular expression are NOT being packed. Optional arguments:",
+                "score": 0.0077,
+                "example": "phar.phar8.2 -f file        Specifies the phar file to work on."
+              }
+            ],
+            "step_logs": [
+              {
+                "step_number": 1,
+                "thought": null,
+                "tool_name": "retrieve_candidates",
+                "tool_input": {
+                  "query": "find lines in a file that match an extended regular expression",
+                  "top_k": 10
+                },
+                "observation": "[{\"index\": 1, \"alias\": \"processmanagement:2598\", \"command\": \"run-parts\", \"intent\": \"validate filenames against custom  extended  regular  expression RE.  See the EXAMPLES section for an example.\", \"score\": 0.0105, \"example\": \"run-parts --regex=RE\"}, {\"index\": 2, \"alias\": \"filesystem:2309\", \"command\": \"phar8.2.phar\", \"intent\": \"...            Any number of input files and directories. If -i  is  in use  then  ONLY files and matching the given regular ex- pression are being packed. If -x  is  given  then  files matching that regular expression are NOT being packed. Optional arguments:\", \"score\": 0.0082, \"example\": \"phar8.2.phar -f file        Specifies the phar file to work on.\"}, {\"index\": 3, \"alias\": \"textprocessing:3169\", \"command\": \"xzgrep\", \"intent\": \"search compressed files for a regular expression\", \"score\": 0.0082, \"example\": \"xzgrep\"}, {\"index\": 4, \"alias\": \"filesystem:2274\", \"command\": \"phar.default\", \"intent\": \"...            Any number of input files and directories. If -i  is  in use  then  ONLY files and matching the given regular ex- pression are being packed. If -x  is  given  then  files matching that regular expression are NOT being packed. Optional arguments:\", \"score\": 0.0081, \"example\": \"phar.default -f file        Specifies the phar file to work on.\"}, {\"index\": 5, \"alias\": \"textprocessing:3168\", \"command\": \"xzfgrep\", \"intent\": \"search compressed files for a regular expression\", \"score\": 0.0081, \"example\": \"xzfgrep\"}, {\"index\": 6, \"alias\": \"filesystem:2281\", \"command\": \"phar.phar\", \"intent\": \"...            Any number of input files and directories. If -i  is  in use  then  ONLY files and matching the given regular ex- pression are being packed. If -x  is  given  then  files matching that regular expression are NOT being packed. Optional arguments:\", \"score\": 0.0079, \"example\": \"phar.phar -f file        Specifies the phar file to work on.\"}, {\"index\": 7, \"alias\": \"textprocessing:3167\", \"command\": \"xzegrep\", \"intent\": \"search compressed files for a regular expression\", \"score\": 0.0079, \"example\": \"xzegrep\"}, {\"index\": 8, \"alias\": \"security:837\", \"command\": \"killall\", \"intent\": \"Specify  security  context:  kill only processes having security context that match with given extended regular  expression  pat- tern.   Must  precede other arguments on the command line.  Com- mand names are optional.\", \"score\": 0.0078, \"example\": \"killall -Z, --context\"}, {\"index\": 9, \"alias\": \"textprocessing:1485\", \"command\": \"lzgrep\", \"intent\": \"search compressed files for a regular expression\", \"score\": 0.0078, \"example\": \"lzgrep\"}, {\"index\": 10, \"alias\": \"filesystem:2295\", \"command\": \"phar.phar8.2\", \"intent\": \"...            Any number of input files and directories. If -i  is  in use  then  ONLY files and matching the given regular ex- pression are being packed. If -x  is  given  then  files matching that regular expression are NOT being packed. Optional arguments:\", \"score\": 0.0077, \"example\": \"phar.phar8.2 -f file        Specifies the phar file to work on.\"}]"
+              },
+              {
+                "step_number": 2,
+                "thought": null,
+                "tool_name": "model:ollama",
+                "tool_input": {
+                  "model_id": "qwen2.5:3b",
+                  "candidate_count": 10
+                },
+                "observation": "{\n    \"selected_index\": 3,\n    \"explanation\": \"xzgrep is used to search for lines in a compressed file that match a regular expression, which is close to the user's request for a non-compressed file search.\"\n}"
+              },
+              {
+                "step_number": 3,
+                "thought": null,
+                "tool_name": "validate_selection",
+                "tool_input": {
+                  "selected_index": 3
+                },
+                "observation": "selected candidate index is valid"
+              }
+            ],
+            "raw_model_response": "{\n    \"selected_index\": 3,\n    \"explanation\": \"xzgrep is used to search for lines in a compressed file that match a regular expression, which is close to the user's request for a non-compressed file search.\"\n}"
+          },
+          "latency_s": 8.95,
+          "sandbox_execution_latency_s": 0.01,
+          "end_to_end_latency_s": 8.96
+        },
+        {
+          "id": "filesystem.egrep_extended_pattern_matching::3",
+          "query": "search for complex patterns in text files using egrep",
+          "language": "en",
+          "partition": "test",
+          "category": "filesystem",
+          "capability_id": "filesystem.egrep_extended_pattern_matching",
+          "relevant_commands": [
+            "egrep"
+          ],
+          "task_context": {
+            "expected_function": "Buscar coincidencias de patrones extendidos en archivos de texto.",
+            "required_inputs": [
+              "patrón extendido",
+              "archivo o entrada donde buscar"
+            ],
+            "acceptance_criteria": [
+              "La búsqueda interpreta el patrón con la sintaxis de expresiones regulares extendidas, no como texto literal.",
+              "Se muestran las líneas de la entrada que coinciden con el patrón y no se incluyen líneas que no coinciden.",
+              "Si no hay coincidencias, el resultado indica que no se encontraron líneas sin presentar un error de ejecución."
+            ],
+            "must_not_assume": [
+              "que el patrón es simple o literal"
+            ],
+            "clarification_required_when": [
+              "no se puede determinar el patrón a buscar"
+            ]
+          },
+          "proposed_command": "rgrep",
+          "selected_alias": "filesystem:2555",
+          "selected_base_command": "rgrep",
+          "selected_command_correct": false,
+          "proposed_base_command": "rgrep",
+          "proposed_command_correct": false,
+          "retrieval_hit": true,
+          "explanation": "rgrep is the closest to egrep in functionality and is specifically mentioned for searching complex patterns in text files.",
+          "model_id": "qwen2.5:3b",
+          "model_call_count": 1,
+          "provider_request_count": 1,
+          "structured_response_valid": true,
+          "model_selection_valid": true,
+          "fallback_reason": null,
+          "input_tokens": 977,
+          "output_tokens": 39,
+          "candidate_aliases": [
+            "filesystem:735",
+            "textprocessing:3210",
+            "filesystem:2555",
+            "filesystem:842",
+            "filesystem:1085",
+            "textprocessing:3169",
+            "textprocessing:3168",
+            "textprocessing:3167",
+            "textprocessing:1485",
+            "textprocessing:1484"
+          ],
+          "final_command_sandbox_attempted": true,
+          "final_command_sandbox_success": false,
+          "final_command_sandbox_exit_code": 2,
+          "final_command_sandbox_timed_out": false,
+          "final_command_sandbox_backend": "bubblewrap",
+          "final_command_sandbox_stdout": "",
+          "final_command_sandbox_stderr": "Usage: grep [OPTION]... PATTERNS [FILE]...\nTry 'grep --help' for more information.\n",
+          "acceptance_criteria_status": "not_automatically_evaluated",
+          "fallback_used": false,
+          "agent_error": null,
+          "trace": {
+            "schema_version": 1,
+            "model_provider": "ollama",
+            "model_id": "qwen2.5:3b",
+            "steps_taken": 3,
+            "tools_called": [],
+            "candidate_details": [
+              {
+                "index": 1,
+                "alias": "filesystem:735",
+                "command": "egrep",
+                "intent": "Obtain patterns from FILE, one per line.  If this option is used multiple times or is combined with  the  -e  (--regexp)  option, search  for  all  patterns  given.  The empty file contains zero patterns, and therefore matches nothing.",
+                "score": 0.0136,
+                "example": "egrep -f FILE, --file=FILE"
+              },
+              {
+                "index": 2,
+                "alias": "textprocessing:3210",
+                "command": "zipgrep",
+                "intent": "search files in a ZIP archive for lines matching a pattern",
+                "score": 0.0133,
+                "example": "zipgrep"
+              },
+              {
+                "index": 3,
+                "alias": "filesystem:2555",
+                "command": "rgrep",
+                "intent": "Obtain patterns from FILE, one per line.  If this option is used multiple times or is combined with  the  -e  (--regexp)  option, search  for  all  patterns  given.  The empty file contains zero patterns, and therefore matches nothing.",
+                "score": 0.0132,
+                "example": "rgrep -f FILE, --file=FILE"
+              },
+              {
+                "index": 4,
+                "alias": "filesystem:842",
+                "command": "fgrep",
+                "intent": "Obtain patterns from FILE, one per line.  If this option is used multiple times or is combined with  the  -e  (--regexp)  option, search  for  all  patterns  given.  The empty file contains zero patterns, and therefore matches nothing.",
+                "score": 0.013,
+                "example": "fgrep -f FILE, --file=FILE"
+              },
+              {
+                "index": 5,
+                "alias": "filesystem:1085",
+                "command": "grep",
+                "intent": "Obtain patterns from FILE, one per line.  If this option is used multiple times or is combined with  the  -e  (--regexp)  option, search  for  all  patterns  given.  The empty file contains zero patterns, and therefore matches nothing.",
+                "score": 0.0129,
+                "example": "grep -f FILE, --file=FILE"
+              },
+              {
+                "index": 6,
+                "alias": "textprocessing:3169",
+                "command": "xzgrep",
+                "intent": "search compressed files for a regular expression",
+                "score": 0.0081,
+                "example": "xzgrep"
+              },
+              {
+                "index": 7,
+                "alias": "textprocessing:3168",
+                "command": "xzfgrep",
+                "intent": "search compressed files for a regular expression",
+                "score": 0.0079,
+                "example": "xzfgrep"
+              },
+              {
+                "index": 8,
+                "alias": "textprocessing:3167",
+                "command": "xzegrep",
+                "intent": "search compressed files for a regular expression",
+                "score": 0.0078,
+                "example": "xzegrep"
+              },
+              {
+                "index": 9,
+                "alias": "textprocessing:1485",
+                "command": "lzgrep",
+                "intent": "search compressed files for a regular expression",
+                "score": 0.0077,
+                "example": "lzgrep"
+              },
+              {
+                "index": 10,
+                "alias": "textprocessing:1484",
+                "command": "lzfgrep",
+                "intent": "search compressed files for a regular expression",
+                "score": 0.0076,
+                "example": "lzfgrep"
+              }
+            ],
+            "step_logs": [
+              {
+                "step_number": 1,
+                "thought": null,
+                "tool_name": "retrieve_candidates",
+                "tool_input": {
+                  "query": "search for complex patterns in text files using egrep",
+                  "top_k": 10
+                },
+                "observation": "[{\"index\": 1, \"alias\": \"filesystem:735\", \"command\": \"egrep\", \"intent\": \"Obtain patterns from FILE, one per line.  If this option is used multiple times or is combined with  the  -e  (--regexp)  option, search  for  all  patterns  given.  The empty file contains zero patterns, and therefore matches nothing.\", \"score\": 0.0136, \"example\": \"egrep -f FILE, --file=FILE\"}, {\"index\": 2, \"alias\": \"textprocessing:3210\", \"command\": \"zipgrep\", \"intent\": \"search files in a ZIP archive for lines matching a pattern\", \"score\": 0.0133, \"example\": \"zipgrep\"}, {\"index\": 3, \"alias\": \"filesystem:2555\", \"command\": \"rgrep\", \"intent\": \"Obtain patterns from FILE, one per line.  If this option is used multiple times or is combined with  the  -e  (--regexp)  option, search  for  all  patterns  given.  The empty file contains zero patterns, and therefore matches nothing.\", \"score\": 0.0132, \"example\": \"rgrep -f FILE, --file=FILE\"}, {\"index\": 4, \"alias\": \"filesystem:842\", \"command\": \"fgrep\", \"intent\": \"Obtain patterns from FILE, one per line.  If this option is used multiple times or is combined with  the  -e  (--regexp)  option, search  for  all  patterns  given.  The empty file contains zero patterns, and therefore matches nothing.\", \"score\": 0.013, \"example\": \"fgrep -f FILE, --file=FILE\"}, {\"index\": 5, \"alias\": \"filesystem:1085\", \"command\": \"grep\", \"intent\": \"Obtain patterns from FILE, one per line.  If this option is used multiple times or is combined with  the  -e  (--regexp)  option, search  for  all  patterns  given.  The empty file contains zero patterns, and therefore matches nothing.\", \"score\": 0.0129, \"example\": \"grep -f FILE, --file=FILE\"}, {\"index\": 6, \"alias\": \"textprocessing:3169\", \"command\": \"xzgrep\", \"intent\": \"search compressed files for a regular expression\", \"score\": 0.0081, \"example\": \"xzgrep\"}, {\"index\": 7, \"alias\": \"textprocessing:3168\", \"command\": \"xzfgrep\", \"intent\": \"search compressed files for a regular expression\", \"score\": 0.0079, \"example\": \"xzfgrep\"}, {\"index\": 8, \"alias\": \"textprocessing:3167\", \"command\": \"xzegrep\", \"intent\": \"search compressed files for a regular expression\", \"score\": 0.0078, \"example\": \"xzegrep\"}, {\"index\": 9, \"alias\": \"textprocessing:1485\", \"command\": \"lzgrep\", \"intent\": \"search compressed files for a regular expression\", \"score\": 0.0077, \"example\": \"lzgrep\"}, {\"index\": 10, \"alias\": \"textprocessing:1484\", \"command\": \"lzfgrep\", \"intent\": \"search compressed files for a regular expression\", \"score\": 0.0076, \"example\": \"lzfgrep\"}]"
+              },
+              {
+                "step_number": 2,
+                "thought": null,
+                "tool_name": "model:ollama",
+                "tool_input": {
+                  "model_id": "qwen2.5:3b",
+                  "candidate_count": 10
+                },
+                "observation": "{\n    \"selected_index\": 3,\n    \"explanation\": \"rgrep is the closest to egrep in functionality and is specifically mentioned for searching complex patterns in text files.\"\n}"
+              },
+              {
+                "step_number": 3,
+                "thought": null,
+                "tool_name": "validate_selection",
+                "tool_input": {
+                  "selected_index": 3
+                },
+                "observation": "selected candidate index is valid"
+              }
+            ],
+            "raw_model_response": "{\n    \"selected_index\": 3,\n    \"explanation\": \"rgrep is the closest to egrep in functionality and is specifically mentioned for searching complex patterns in text files.\"\n}"
+          },
+          "latency_s": 70.61,
+          "sandbox_execution_latency_s": 0.01,
+          "end_to_end_latency_s": 70.62
+        },
+        {
+          "id": "filesystem.tree_directory_structure::1",
+          "query": "ver la estructura de carpetas y archivos en forma de árbol",
+          "language": "es",
+          "partition": "test",
+          "category": "filesystem",
+          "capability_id": "filesystem.tree_directory_structure",
+          "relevant_commands": [
+            "tree"
+          ],
+          "task_context": {
+            "expected_function": "Mostrar la estructura de directorios y archivos en forma de árbol.",
+            "required_inputs": [
+              "ruta del directorio"
+            ],
+            "acceptance_criteria": [
+              "La salida representa los archivos y subdirectorios bajo la ruta indicada con su relación jerárquica.",
+              "La profundidad y los filtros de la salida respetan las opciones solicitadas; no se omiten niveles por un límite inventado.",
+              "La consulta no modifica el contenido del directorio."
+            ],
+            "must_not_assume": [
+              "que el directorio tiene un número limitado de niveles"
+            ],
+            "clarification_required_when": [
+              "no se puede determinar la ruta del directorio"
+            ]
+          },
+          "proposed_command": "tree",
+          "selected_alias": "hardwaremanagement:1577",
+          "selected_base_command": "tree",
+          "selected_command_correct": true,
+          "proposed_base_command": "tree",
+          "proposed_command_correct": true,
+          "retrieval_hit": true,
+          "explanation": "tree 命令可以以树状结构显示目录和文件的内容，符合用户查看文件结构的需求。",
+          "model_id": "qwen2.5:3b",
+          "model_call_count": 1,
+          "provider_request_count": 1,
+          "structured_response_valid": true,
+          "model_selection_valid": true,
+          "fallback_reason": null,
+          "input_tokens": 1419,
+          "output_tokens": 41,
+          "candidate_aliases": [
+            "hardwaremanagement:1577",
+            "shellprogramming:639",
+            "cryptography:224",
+            "processmanagement:2439",
+            "keyboard:554",
+            "processmanagement:2433",
+            "textprocessing:3208",
+            "filesystem:783",
+            "security:606",
+            "misc:3159"
+          ],
+          "final_command_sandbox_attempted": true,
+          "final_command_sandbox_success": true,
+          "final_command_sandbox_exit_code": 0,
+          "final_command_sandbox_timed_out": false,
+          "final_command_sandbox_backend": "bubblewrap",
+          "final_command_sandbox_stdout": ".\n\n0 directories, 0 files\n",
+          "final_command_sandbox_stderr": "",
+          "acceptance_criteria_status": "not_automatically_evaluated",
+          "fallback_used": false,
+          "agent_error": null,
+          "trace": {
+            "schema_version": 1,
+            "model_provider": "ollama",
+            "model_id": "qwen2.5:3b",
+            "steps_taken": 3,
+            "tools_called": [],
+            "candidate_details": [
+              {
+                "index": 1,
+                "alias": "hardwaremanagement:1577",
+                "command": "tree",
+                "intent": "list contents of directories in a tree-like format.",
+                "score": 0.0082,
+                "example": "tree"
+              },
+              {
+                "index": 2,
+                "alias": "shellprogramming:639",
+                "command": "ffmpeg",
+                "intent": "Enable bitexact mode for (de)muxer and (de/en)coder",
+                "score": 0.0082,
+                "example": "ffmpeg -bitexact (input/output)"
+              },
+              {
+                "index": 3,
+                "alias": "cryptography:224",
+                "command": "gpg",
+                "intent": "Disable the passphrase cache used for symmetrical  en-  and  de- cryption.   This  cache  is  based  on the message specific salt value (cf. --s2k-mode).",
+                "score": 0.0081,
+                "example": "gpg --no-symkey-cache"
+              },
+              {
+                "index": 4,
+                "alias": "processmanagement:2439",
+                "command": "pstree.x11",
+                "intent": "display a tree of processes",
+                "score": 0.0081,
+                "example": "pstree.x11"
+              },
+              {
+                "index": 5,
+                "alias": "keyboard:554",
+                "command": "makejvf",
+                "intent": "gle/double prime quotation marks (so-called \"minute\") in ver- tical writing.  The replacement is realized  by  manipulating glyphs of prime and double prime (JIS 0x216C and 0x216D; Uni- code U+2032 and U+2033), not by  putting  actual  glyphs  de- signed    for    quotation    marks   (Unicode   U+301D   and U+301E/U+301F).",
+                "score": 0.0079,
+                "example": "makejvf -m        Replace single/double  quotation  marks  (',  '')  with  sin-"
+              },
+              {
+                "index": 6,
+                "alias": "processmanagement:2433",
+                "command": "pstree",
+                "intent": "display a tree of processes",
+                "score": 0.0079,
+                "example": "pstree"
+              },
+              {
+                "index": 7,
+                "alias": "textprocessing:3208",
+                "command": "zipdetails",
+                "intent": "display the internal structure of zip files",
+                "score": 0.0078,
+                "example": "zipdetails"
+              },
+              {
+                "index": 8,
+                "alias": "filesystem:783",
+                "command": "exiftool",
+                "intent": "Set current language for tag descriptions and converted values. LANG is \"de\", \"fr\", \"ja\", etc.  Use -lang with no other arguments to get a list of available languages.  The default language is \"en\" if -lang is not specified.  Note that tag/group names are always English, independent of the -lang setting, and translation of warning/error messages has not yet been implemented.  May also be combined with -listx to output descriptions in one language only. By default, ExifTool uses UTF-8 encoding for special characters, but the -L or -charset option may be used to invoke other encodings.  Note that ExifTool uses Unicode::LineBreak if available to help preserve the column alignment of the plain text output for languages with a variable-width character set. Currently, the language support is not complete, but users are welcome to help improve this by submitting their own translations. To submit a translation, follow these steps (you must have Perl installed for this): 1. Download and unpack the latest Image-ExifTool full distribution. 2. 'cd' into the Image-ExifTool directory. 3. Run this command to make an XML file of the desired tags (eg. EXIF): ./exiftool -listx -exif:all > out.xml 4. Copy this text into a file called 'import.pl' in the exiftool directory: push @INC, 'lib'; require Image::ExifTool::TagInfoXML; my $file = shift or die \"Expected XML file name\\n\"; $Image::ExifTool::TagInfoXML::makeMissing = shift; Image::ExifTool::TagInfoXML::BuildLangModules($file,8); 5. Run the 'import.pl' script to Import the XML file, generating the 'MISSING' entries for your language (eg. Russian): perl import.pl out.xml ru 6. Edit the generated language module lib/Image/ExifTool/Lang/ru.pm, and search and replace all 'MISSING' strings in the file with your translations. 7. Email the module ('ru.pm' in this example) to philharvey66 at gmail.com 8. Thank you!!",
+                "score": 0.0077,
+                "example": "exiftool -lang [LANG]"
+              },
+              {
+                "index": 9,
+                "alias": "security:606",
+                "command": "gobject-query",
+                "intent": "display a tree of types",
+                "score": 0.0077,
+                "example": "gobject-query"
+              },
+              {
+                "index": 10,
+                "alias": "misc:3159",
+                "command": "x86_64-linux-gnu-readelf",
+                "intent": "Displays architecture-specific information in the file, if there is any.",
+                "score": 0.0076,
+                "example": "x86_64-linux-gnu-readelf --arch-specific"
+              }
+            ],
+            "step_logs": [
+              {
+                "step_number": 1,
+                "thought": null,
+                "tool_name": "retrieve_candidates",
+                "tool_input": {
+                  "query": "ver la estructura de carpetas y archivos en forma de árbol",
+                  "top_k": 10
+                },
+                "observation": "[{\"index\": 1, \"alias\": \"hardwaremanagement:1577\", \"command\": \"tree\", \"intent\": \"list contents of directories in a tree-like format.\", \"score\": 0.0082, \"example\": \"tree\"}, {\"index\": 2, \"alias\": \"shellprogramming:639\", \"command\": \"ffmpeg\", \"intent\": \"Enable bitexact mode for (de)muxer and (de/en)coder\", \"score\": 0.0082, \"example\": \"ffmpeg -bitexact (input/output)\"}, {\"index\": 3, \"alias\": \"cryptography:224\", \"command\": \"gpg\", \"intent\": \"Disable the passphrase cache used for symmetrical  en-  and  de- cryption.   This  cache  is  based  on the message specific salt value (cf. --s2k-mode).\", \"score\": 0.0081, \"example\": \"gpg --no-symkey-cache\"}, {\"index\": 4, \"alias\": \"processmanagement:2439\", \"command\": \"pstree.x11\", \"intent\": \"display a tree of processes\", \"score\": 0.0081, \"example\": \"pstree.x11\"}, {\"index\": 5, \"alias\": \"keyboard:554\", \"command\": \"makejvf\", \"intent\": \"gle/double prime quotation marks (so-called \\\"minute\\\") in ver- tical writing.  The replacement is realized  by  manipulating glyphs of prime and double prime (JIS 0x216C and 0x216D; Uni- code U+2032 and U+2033), not by  putting  actual  glyphs  de- signed    for    quotation    marks   (Unicode   U+301D   and U+301E/U+301F).\", \"score\": 0.0079, \"example\": \"makejvf -m        Replace single/double  quotation  marks  (',  '')  with  sin-\"}, {\"index\": 6, \"alias\": \"processmanagement:2433\", \"command\": \"pstree\", \"intent\": \"display a tree of processes\", \"score\": 0.0079, \"example\": \"pstree\"}, {\"index\": 7, \"alias\": \"textprocessing:3208\", \"command\": \"zipdetails\", \"intent\": \"display the internal structure of zip files\", \"score\": 0.0078, \"example\": \"zipdetails\"}, {\"index\": 8, \"alias\": \"filesystem:783\", \"command\": \"exiftool\", \"intent\": \"Set current language for tag descriptions and converted values. LANG is \\\"de\\\", \\\"fr\\\", \\\"ja\\\", etc.  Use -lang with no other arguments to get a list of available languages.  The default language is \\\"en\\\" if -lang is not specified.  Note that tag/group names are always English, independent of the -lang setting, and translation of warning/error messages has not yet been implemented.  May also be combined with -listx to output descriptions in one language only. By default, ExifTool uses UTF-8 encoding for special characters, but the -L or -charset option may be used to invoke other encodings.  Note that ExifTool uses Unicode::LineBreak if available to help preserve the column alignment of the plain text output for languages with a variable-width character set. Currently, the language support is not complete, but users are welcome to help improve this by submitting their own translations. To submit a translation, follow these steps (you must have Perl installed for this): 1. Download and unpack the latest Image-ExifTool full distribution. 2. 'cd' into the Image-ExifTool directory. 3. Run this command to make an XML file of the desired tags (eg. EXIF): ./exiftool -listx -exif:all > out.xml 4. Copy this text into a file called 'import.pl' in the exiftool directory: push @INC, 'lib'; require Image::ExifTool::TagInfoXML; my $file = shift or die \\\"Expected XML file name\\\\n\\\"; $Image::ExifTool::TagInfoXML::makeMissing = shift; Image::ExifTool::TagInfoXML::BuildLangModules($file,8); 5. Run the 'import.pl' script to Import the XML file, generating the 'MISSING' entries for your language (eg. Russian): perl import.pl out.xml ru 6. Edit the generated language module lib/Image/ExifTool/Lang/ru.pm, and search and replace all 'MISSING' strings in the file with your translations. 7. Email the module ('ru.pm' in this example) to philharvey66 at gmail.com 8. Thank you!!\", \"score\": 0.0077, \"example\": \"exiftool -lang [LANG]\"}, {\"index\": 9, \"alias\": \"security:606\", \"command\": \"gobject-query\", \"intent\": \"display a tree of types\", \"score\": 0.0077, \"example\": \"gobject-query\"}, {\"index\": 10, \"alias\": \"misc:3159\", \"command\": \"x86_64-linux-gnu-readelf\", \"intent\": \"Displays architecture-specific information in the file, if there is any.\", \"score\": 0.0076, \"example\": \"x86_64-linux-gnu-readelf --arch-specific\"}]"
+              },
+              {
+                "step_number": 2,
+                "thought": null,
+                "tool_name": "model:ollama",
+                "tool_input": {
+                  "model_id": "qwen2.5:3b",
+                  "candidate_count": 10
+                },
+                "observation": "{\n    \"selected_index\": 1,\n    \"explanation\": \"tree 命令可以以树状结构显示目录和文件的内容，符合用户查看文件结构的需求。\"\n}"
+              },
+              {
+                "step_number": 3,
+                "thought": null,
+                "tool_name": "validate_selection",
+                "tool_input": {
+                  "selected_index": 1
+                },
+                "observation": "selected candidate index is valid"
+              }
+            ],
+            "raw_model_response": "{\n    \"selected_index\": 1,\n    \"explanation\": \"tree 命令可以以树状结构显示目录和文件的内容，符合用户查看文件结构的需求。\"\n}"
+          },
+          "latency_s": 113.64,
+          "sandbox_execution_latency_s": 0.01,
+          "end_to_end_latency_s": 113.65
+        },
+        {
+          "id": "filesystem.tree_directory_structure::2",
+          "query": "display the directory hierarchy in a tree format",
+          "language": "en",
+          "partition": "test",
+          "category": "filesystem",
+          "capability_id": "filesystem.tree_directory_structure",
+          "relevant_commands": [
+            "tree"
+          ],
+          "task_context": {
+            "expected_function": "Mostrar la estructura de directorios y archivos en forma de árbol.",
+            "required_inputs": [
+              "ruta del directorio"
+            ],
+            "acceptance_criteria": [
+              "La salida representa los archivos y subdirectorios bajo la ruta indicada con su relación jerárquica.",
+              "La profundidad y los filtros de la salida respetan las opciones solicitadas; no se omiten niveles por un límite inventado.",
+              "La consulta no modifica el contenido del directorio."
+            ],
+            "must_not_assume": [
+              "que el directorio tiene un número limitado de niveles"
+            ],
+            "clarification_required_when": [
+              "no se puede determinar la ruta del directorio"
+            ]
+          },
+          "proposed_command": "tree",
+          "selected_alias": "hardwaremanagement:1577",
+          "selected_base_command": "tree",
+          "selected_command_correct": true,
+          "proposed_base_command": "tree",
+          "proposed_command_correct": true,
+          "retrieval_hit": true,
+          "explanation": "tree command displays a tree-like format of directory contents, which matches the user's request for a directory hierarchy tree format.",
+          "model_id": "qwen2.5:3b",
+          "model_call_count": 1,
+          "provider_request_count": 1,
+          "structured_response_valid": true,
+          "model_selection_valid": true,
+          "fallback_reason": null,
+          "input_tokens": 838,
+          "output_tokens": 41,
+          "candidate_aliases": [
+            "filesystem:877",
+            "hardwaremanagement:1577",
+            "hardwaremanagement:1587",
+            "filesystem:3208",
+            "processmanagement:2439",
+            "processmanagement:2433",
+            "filesystem:1193",
+            "security:606",
+            "filesystem:2900",
+            "textprocessing:772"
+          ],
+          "final_command_sandbox_attempted": true,
+          "final_command_sandbox_success": true,
+          "final_command_sandbox_exit_code": 0,
+          "final_command_sandbox_timed_out": false,
+          "final_command_sandbox_backend": "bubblewrap",
+          "final_command_sandbox_stdout": ".\n\n0 directories, 0 files\n",
+          "final_command_sandbox_stderr": "",
+          "acceptance_criteria_status": "not_automatically_evaluated",
+          "fallback_used": false,
+          "agent_error": null,
+          "trace": {
+            "schema_version": 1,
+            "model_provider": "ollama",
+            "model_id": "qwen2.5:3b",
+            "steps_taken": 3,
+            "tools_called": [],
+            "candidate_details": [
+              {
+                "index": 1,
+                "alias": "filesystem:877",
+                "command": "find",
+                "intent": "search for files in a directory hierarchy",
+                "score": 0.0163,
+                "example": "find"
+              },
+              {
+                "index": 2,
+                "alias": "hardwaremanagement:1577",
+                "command": "tree",
+                "intent": "list contents of directories in a tree-like format.",
+                "score": 0.0161,
+                "example": "tree"
+              },
+              {
+                "index": 3,
+                "alias": "hardwaremanagement:1587",
+                "command": "udevadm",
+                "intent": "Display a sysfs tree. This recursively iterates through the sysfs hierarchy and displays it in a tree structure. If a path is specified only the subtree below and its parent directories are shown. This will show both device and subsystem items.",
+                "score": 0.0155,
+                "example": "udevadm -t, --tree"
+              },
+              {
+                "index": 4,
+                "alias": "filesystem:3208",
+                "command": "x86_64-linux-gnu-gp-display-html",
+                "intent": "generate an HTML based directory structure to browse the profiles",
+                "score": 0.0147,
+                "example": "x86_64-linux-gnu-gp-display-html"
+              },
+              {
+                "index": 5,
+                "alias": "processmanagement:2439",
+                "command": "pstree.x11",
+                "intent": "display a tree of processes",
+                "score": 0.0133,
+                "example": "pstree.x11"
+              },
+              {
+                "index": 6,
+                "alias": "processmanagement:2433",
+                "command": "pstree",
+                "intent": "display a tree of processes",
+                "score": 0.0132,
+                "example": "pstree"
+              },
+              {
+                "index": 7,
+                "alias": "filesystem:1193",
+                "command": "gyp",
+                "intent": "Directory to use as the root of the source tree.",
+                "score": 0.013,
+                "example": "gyp --toplevel-dir=<dir>"
+              },
+              {
+                "index": 8,
+                "alias": "security:606",
+                "command": "gobject-query",
+                "intent": "display a tree of types",
+                "score": 0.0128,
+                "example": "gobject-query"
+              },
+              {
+                "index": 9,
+                "alias": "filesystem:2900",
+                "command": "texdirflatten",
+                "intent": "Collects all components of a (La)TeX file in a single output directory -- i.e., flattens its hierarchy.",
+                "score": 0.0123,
+                "example": "texdirflatten"
+              },
+              {
+                "index": 10,
+                "alias": "textprocessing:772",
+                "command": "findmnt",
+                "intent": "Use ascii characters for tree formatting.",
+                "score": 0.0112,
+                "example": "findmnt -a, --ascii"
+              }
+            ],
+            "step_logs": [
+              {
+                "step_number": 1,
+                "thought": null,
+                "tool_name": "retrieve_candidates",
+                "tool_input": {
+                  "query": "display the directory hierarchy in a tree format",
+                  "top_k": 10
+                },
+                "observation": "[{\"index\": 1, \"alias\": \"filesystem:877\", \"command\": \"find\", \"intent\": \"search for files in a directory hierarchy\", \"score\": 0.0163, \"example\": \"find\"}, {\"index\": 2, \"alias\": \"hardwaremanagement:1577\", \"command\": \"tree\", \"intent\": \"list contents of directories in a tree-like format.\", \"score\": 0.0161, \"example\": \"tree\"}, {\"index\": 3, \"alias\": \"hardwaremanagement:1587\", \"command\": \"udevadm\", \"intent\": \"Display a sysfs tree. This recursively iterates through the sysfs hierarchy and displays it in a tree structure. If a path is specified only the subtree below and its parent directories are shown. This will show both device and subsystem items.\", \"score\": 0.0155, \"example\": \"udevadm -t, --tree\"}, {\"index\": 4, \"alias\": \"filesystem:3208\", \"command\": \"x86_64-linux-gnu-gp-display-html\", \"intent\": \"generate an HTML based directory structure to browse the profiles\", \"score\": 0.0147, \"example\": \"x86_64-linux-gnu-gp-display-html\"}, {\"index\": 5, \"alias\": \"processmanagement:2439\", \"command\": \"pstree.x11\", \"intent\": \"display a tree of processes\", \"score\": 0.0133, \"example\": \"pstree.x11\"}, {\"index\": 6, \"alias\": \"processmanagement:2433\", \"command\": \"pstree\", \"intent\": \"display a tree of processes\", \"score\": 0.0132, \"example\": \"pstree\"}, {\"index\": 7, \"alias\": \"filesystem:1193\", \"command\": \"gyp\", \"intent\": \"Directory to use as the root of the source tree.\", \"score\": 0.013, \"example\": \"gyp --toplevel-dir=<dir>\"}, {\"index\": 8, \"alias\": \"security:606\", \"command\": \"gobject-query\", \"intent\": \"display a tree of types\", \"score\": 0.0128, \"example\": \"gobject-query\"}, {\"index\": 9, \"alias\": \"filesystem:2900\", \"command\": \"texdirflatten\", \"intent\": \"Collects all components of a (La)TeX file in a single output directory -- i.e., flattens its hierarchy.\", \"score\": 0.0123, \"example\": \"texdirflatten\"}, {\"index\": 10, \"alias\": \"textprocessing:772\", \"command\": \"findmnt\", \"intent\": \"Use ascii characters for tree formatting.\", \"score\": 0.0112, \"example\": \"findmnt -a, --ascii\"}]"
+              },
+              {
+                "step_number": 2,
+                "thought": null,
+                "tool_name": "model:ollama",
+                "tool_input": {
+                  "model_id": "qwen2.5:3b",
+                  "candidate_count": 10
+                },
+                "observation": "{\n    \"selected_index\": 2,\n    \"explanation\": \"tree command displays a tree-like format of directory contents, which matches the user's request for a directory hierarchy tree format.\"\n}"
+              },
+              {
+                "step_number": 3,
+                "thought": null,
+                "tool_name": "validate_selection",
+                "tool_input": {
+                  "selected_index": 2
+                },
+                "observation": "selected candidate index is valid"
+              }
+            ],
+            "raw_model_response": "{\n    \"selected_index\": 2,\n    \"explanation\": \"tree command displays a tree-like format of directory contents, which matches the user's request for a directory hierarchy tree format.\"\n}"
+          },
+          "latency_s": 59.93,
+          "sandbox_execution_latency_s": 0.01,
+          "end_to_end_latency_s": 59.94
+        },
+        {
+          "id": "filesystem.tree_directory_structure::3",
+          "query": "list files and directories in a nested structure",
+          "language": "en",
+          "partition": "test",
+          "category": "filesystem",
+          "capability_id": "filesystem.tree_directory_structure",
+          "relevant_commands": [
+            "tree"
+          ],
+          "task_context": {
+            "expected_function": "Mostrar la estructura de directorios y archivos en forma de árbol.",
+            "required_inputs": [
+              "ruta del directorio"
+            ],
+            "acceptance_criteria": [
+              "La salida representa los archivos y subdirectorios bajo la ruta indicada con su relación jerárquica.",
+              "La profundidad y los filtros de la salida respetan las opciones solicitadas; no se omiten niveles por un límite inventado.",
+              "La consulta no modifica el contenido del directorio."
+            ],
+            "must_not_assume": [
+              "que el directorio tiene un número limitado de niveles"
+            ],
+            "clarification_required_when": [
+              "no se puede determinar la ruta del directorio"
+            ]
+          },
+          "proposed_command": "vdir",
+          "selected_alias": "filesystem:3069",
+          "selected_base_command": "vdir",
+          "selected_command_correct": false,
+          "proposed_base_command": "vdir",
+          "proposed_command_correct": false,
+          "retrieval_hit": true,
+          "explanation": "vdir is chosen because it lists directory contents in a nested structure, which matches the user's request for a nested file and directory structure.",
+          "model_id": "qwen2.5:3b",
+          "model_call_count": 1,
+          "provider_request_count": 1,
+          "structured_response_valid": true,
+          "model_selection_valid": true,
+          "fallback_reason": null,
+          "input_tokens": 787,
+          "output_tokens": 45,
+          "candidate_aliases": [
+            "filesystem:1673",
+            "filesystem:1037",
+            "filesystem:3208",
+            "filesystem:3069",
+            "filesystem:559",
+            "filesystem:2059",
+            "filesystem:949",
+            "filesystem:3023",
+            "filesystem:1923",
+            "hardwaremanagement:1577"
+          ],
+          "final_command_sandbox_attempted": true,
+          "final_command_sandbox_success": true,
+          "final_command_sandbox_exit_code": 0,
+          "final_command_sandbox_timed_out": false,
+          "final_command_sandbox_backend": "bubblewrap",
+          "final_command_sandbox_stdout": "total 0\n",
+          "final_command_sandbox_stderr": "",
+          "acceptance_criteria_status": "not_automatically_evaluated",
+          "fallback_used": false,
+          "agent_error": null,
+          "trace": {
+            "schema_version": 1,
+            "model_provider": "ollama",
+            "model_id": "qwen2.5:3b",
+            "steps_taken": 3,
+            "tools_called": [],
+            "candidate_details": [
+              {
+                "index": 1,
+                "alias": "filesystem:1673",
+                "command": "ls",
+                "intent": "list directory contents",
+                "score": 0.0136,
+                "example": "ls"
+              },
+              {
+                "index": 2,
+                "alias": "filesystem:1037",
+                "command": "gp-display-html",
+                "intent": "generate an HTML based directory structure to browse the profiles",
+                "score": 0.0134,
+                "example": "gp-display-html"
+              },
+              {
+                "index": 3,
+                "alias": "filesystem:3208",
+                "command": "x86_64-linux-gnu-gp-display-html",
+                "intent": "generate an HTML based directory structure to browse the profiles",
+                "score": 0.0133,
+                "example": "x86_64-linux-gnu-gp-display-html"
+              },
+              {
+                "index": 4,
+                "alias": "filesystem:3069",
+                "command": "vdir",
+                "intent": "list directory contents",
+                "score": 0.0133,
+                "example": "vdir"
+              },
+              {
+                "index": 5,
+                "alias": "filesystem:559",
+                "command": "dir",
+                "intent": "list directory contents",
+                "score": 0.013,
+                "example": "dir"
+              },
+              {
+                "index": 6,
+                "alias": "filesystem:2059",
+                "command": "ntfsls",
+                "intent": "list directory contents on an NTFS filesystem",
+                "score": 0.0129,
+                "example": "ntfsls"
+              },
+              {
+                "index": 7,
+                "alias": "filesystem:949",
+                "command": "getfacl",
+                "intent": "List the ACLs of all files and directories recursively.",
+                "score": 0.0127,
+                "example": "getfacl -R, --recursive"
+              },
+              {
+                "index": 8,
+                "alias": "filesystem:3023",
+                "command": "unsquashfs",
+                "intent": "list of directories or files to exclude. One per line.",
+                "score": 0.0126,
+                "example": "unsquashfs -exclude-file FILE"
+              },
+              {
+                "index": 9,
+                "alias": "filesystem:1923",
+                "command": "mksquashfs",
+                "intent": "list of exclude dirs/files.  One per line.",
+                "score": 0.0122,
+                "example": "mksquashfs -ef EXCLUDE_FILE"
+              },
+              {
+                "index": 10,
+                "alias": "hardwaremanagement:1577",
+                "command": "tree",
+                "intent": "list contents of directories in a tree-like format.",
+                "score": 0.0082,
+                "example": "tree"
+              }
+            ],
+            "step_logs": [
+              {
+                "step_number": 1,
+                "thought": null,
+                "tool_name": "retrieve_candidates",
+                "tool_input": {
+                  "query": "list files and directories in a nested structure",
+                  "top_k": 10
+                },
+                "observation": "[{\"index\": 1, \"alias\": \"filesystem:1673\", \"command\": \"ls\", \"intent\": \"list directory contents\", \"score\": 0.0136, \"example\": \"ls\"}, {\"index\": 2, \"alias\": \"filesystem:1037\", \"command\": \"gp-display-html\", \"intent\": \"generate an HTML based directory structure to browse the profiles\", \"score\": 0.0134, \"example\": \"gp-display-html\"}, {\"index\": 3, \"alias\": \"filesystem:3208\", \"command\": \"x86_64-linux-gnu-gp-display-html\", \"intent\": \"generate an HTML based directory structure to browse the profiles\", \"score\": 0.0133, \"example\": \"x86_64-linux-gnu-gp-display-html\"}, {\"index\": 4, \"alias\": \"filesystem:3069\", \"command\": \"vdir\", \"intent\": \"list directory contents\", \"score\": 0.0133, \"example\": \"vdir\"}, {\"index\": 5, \"alias\": \"filesystem:559\", \"command\": \"dir\", \"intent\": \"list directory contents\", \"score\": 0.013, \"example\": \"dir\"}, {\"index\": 6, \"alias\": \"filesystem:2059\", \"command\": \"ntfsls\", \"intent\": \"list directory contents on an NTFS filesystem\", \"score\": 0.0129, \"example\": \"ntfsls\"}, {\"index\": 7, \"alias\": \"filesystem:949\", \"command\": \"getfacl\", \"intent\": \"List the ACLs of all files and directories recursively.\", \"score\": 0.0127, \"example\": \"getfacl -R, --recursive\"}, {\"index\": 8, \"alias\": \"filesystem:3023\", \"command\": \"unsquashfs\", \"intent\": \"list of directories or files to exclude. One per line.\", \"score\": 0.0126, \"example\": \"unsquashfs -exclude-file FILE\"}, {\"index\": 9, \"alias\": \"filesystem:1923\", \"command\": \"mksquashfs\", \"intent\": \"list of exclude dirs/files.  One per line.\", \"score\": 0.0122, \"example\": \"mksquashfs -ef EXCLUDE_FILE\"}, {\"index\": 10, \"alias\": \"hardwaremanagement:1577\", \"command\": \"tree\", \"intent\": \"list contents of directories in a tree-like format.\", \"score\": 0.0082, \"example\": \"tree\"}]"
+              },
+              {
+                "step_number": 2,
+                "thought": null,
+                "tool_name": "model:ollama",
+                "tool_input": {
+                  "model_id": "qwen2.5:3b",
+                  "candidate_count": 10
+                },
+                "observation": "{\n    \"selected_index\": 4,\n    \"explanation\": \"vdir is chosen because it lists directory contents in a nested structure, which matches the user's request for a nested file and directory structure.\"\n}"
+              },
+              {
+                "step_number": 3,
+                "thought": null,
+                "tool_name": "validate_selection",
+                "tool_input": {
+                  "selected_index": 4
+                },
+                "observation": "selected candidate index is valid"
+              }
+            ],
+            "raw_model_response": "{\n    \"selected_index\": 4,\n    \"explanation\": \"vdir is chosen because it lists directory contents in a nested structure, which matches the user's request for a nested file and directory structure.\"\n}"
+          },
+          "latency_s": 56.26,
+          "sandbox_execution_latency_s": 0.03,
+          "end_to_end_latency_s": 56.3
+        },
+        {
+          "id": "filesystem.head_display_first_lines_of_file::1",
+          "query": "ver las primeras líneas de un archivo",
+          "language": "es",
+          "partition": "test",
+          "category": "filesystem",
+          "capability_id": "filesystem.head_display_first_lines_of_file",
+          "relevant_commands": [
+            "head"
+          ],
+          "task_context": {
+            "expected_function": "Mostrar las primeras líneas de un archivo de texto.",
+            "required_inputs": [
+              "ruta del archivo",
+              "número de líneas a mostrar"
+            ],
+            "acceptance_criteria": [
+              "La salida contiene el comienzo del archivo indicado y respeta la cantidad de líneas solicitada.",
+              "Si no se especifica una cantidad, se aplica el comportamiento predeterminado de la herramienta y no se inventa una cantidad.",
+              "El archivo de origen no se modifica."
+            ],
+            "must_not_assume": [
+              "que el archivo existe"
+            ],
+            "clarification_required_when": [
+              "no se puede determinar la ruta del archivo"
+            ]
+          },
+          "proposed_command": "head",
+          "selected_alias": "textprocessing:1003",
+          "selected_base_command": "head",
+          "selected_command_correct": true,
+          "proposed_base_command": "head",
+          "proposed_command_correct": true,
+          "retrieval_hit": true,
+          "explanation": "head muestra las primeras líneas de un archivo, lo que cumple con la solicitud del usuario",
+          "model_id": "qwen2.5:3b",
+          "model_call_count": 1,
+          "provider_request_count": 1,
+          "structured_response_valid": true,
+          "model_selection_valid": true,
+          "fallback_reason": null,
+          "input_tokens": 967,
+          "output_tokens": 38,
+          "candidate_aliases": [
+            "networking:671",
+            "textprocessing:423",
+            "keyboard:457",
+            "textprocessing:1003",
+            "keyboard:554",
+            "textprocessing:260",
+            "filesystem:2393",
+            "textprocessing:447",
+            "processmanagement:1347",
+            "textprocessing:2483"
+          ],
+          "final_command_sandbox_attempted": true,
+          "final_command_sandbox_success": false,
+          "final_command_sandbox_exit_code": -1,
+          "final_command_sandbox_timed_out": true,
+          "final_command_sandbox_backend": "bubblewrap",
+          "final_command_sandbox_stdout": "",
+          "final_command_sandbox_stderr": "",
+          "acceptance_criteria_status": "not_automatically_evaluated",
+          "fallback_used": false,
+          "agent_error": null,
+          "trace": {
+            "schema_version": 1,
+            "model_provider": "ollama",
+            "model_id": "qwen2.5:3b",
+            "steps_taken": 3,
+            "tools_called": [],
+            "candidate_details": [
+              {
+                "index": 1,
+                "alias": "networking:671",
+                "command": "linux-update-symlinks",
+                "intent": "linux-update-symlinks {install|upgrade|remove} KERNEL-VER IMAGE-PATH",
+                "score": 0.0082,
+                "example": "linux-update-symlinks"
+              },
+              {
+                "index": 2,
+                "alias": "textprocessing:423",
+                "command": "diff",
+                "intent": "compare files line by line",
+                "score": 0.0082,
+                "example": "diff"
+              },
+              {
+                "index": 3,
+                "alias": "keyboard:457",
+                "command": "linux-version",
+                "intent": "linux-version compare KERNEL-VER-1 OP KERNEL-VER-2 linux-version sort [--reverse] [KERNEL-VER-1 KERNEL-VER-2 ...] linux-version list [--paths]",
+                "score": 0.0081,
+                "example": "linux-version"
+              },
+              {
+                "index": 4,
+                "alias": "textprocessing:1003",
+                "command": "head",
+                "intent": "output the first part of files",
+                "score": 0.0081,
+                "example": "head"
+              },
+              {
+                "index": 5,
+                "alias": "keyboard:554",
+                "command": "makejvf",
+                "intent": "gle/double prime quotation marks (so-called \"minute\") in ver- tical writing.  The replacement is realized  by  manipulating glyphs of prime and double prime (JIS 0x216C and 0x216D; Uni- code U+2032 and U+2033), not by  putting  actual  glyphs  de- signed    for    quotation    marks   (Unicode   U+301D   and U+301E/U+301F).",
+                "score": 0.0079,
+                "example": "makejvf -m        Replace single/double  quotation  marks  (',  '')  with  sin-"
+              },
+              {
+                "index": 6,
+                "alias": "textprocessing:260",
+                "command": "comm",
+                "intent": "compare two sorted files line by line",
+                "score": 0.0079,
+                "example": "comm"
+              },
+              {
+                "index": 7,
+                "alias": "filesystem:2393",
+                "command": "ppmrainbow",
+                "intent": "ppmrainbow [-width=number] [-height=number] [-tmpdir=directory] [-norepeat] [-ver- bose] color ...",
+                "score": 0.0078,
+                "example": "ppmrainbow"
+              },
+              {
+                "index": 8,
+                "alias": "textprocessing:447",
+                "command": "diff3",
+                "intent": "compare three files line by line",
+                "score": 0.0078,
+                "example": "diff3"
+              },
+              {
+                "index": 9,
+                "alias": "processmanagement:1347",
+                "command": "linux-run-hooks",
+                "intent": "linux-run-hooks image MAINT-SCRIPT KERNEL-VER IMAGE-PATH -- MAINT-PARAMS ... linux-run-hooks headers MAINT-SCRIPT KERNEL-VER -- MAINT-PARAMS ...",
+                "score": 0.0077,
+                "example": "linux-run-hooks"
+              },
+              {
+                "index": 10,
+                "alias": "textprocessing:2483",
+                "command": "sort",
+                "intent": "sort lines of text files",
+                "score": 0.0077,
+                "example": "sort"
+              }
+            ],
+            "step_logs": [
+              {
+                "step_number": 1,
+                "thought": null,
+                "tool_name": "retrieve_candidates",
+                "tool_input": {
+                  "query": "ver las primeras líneas de un archivo",
+                  "top_k": 10
+                },
+                "observation": "[{\"index\": 1, \"alias\": \"networking:671\", \"command\": \"linux-update-symlinks\", \"intent\": \"linux-update-symlinks {install|upgrade|remove} KERNEL-VER IMAGE-PATH\", \"score\": 0.0082, \"example\": \"linux-update-symlinks\"}, {\"index\": 2, \"alias\": \"textprocessing:423\", \"command\": \"diff\", \"intent\": \"compare files line by line\", \"score\": 0.0082, \"example\": \"diff\"}, {\"index\": 3, \"alias\": \"keyboard:457\", \"command\": \"linux-version\", \"intent\": \"linux-version compare KERNEL-VER-1 OP KERNEL-VER-2 linux-version sort [--reverse] [KERNEL-VER-1 KERNEL-VER-2 ...] linux-version list [--paths]\", \"score\": 0.0081, \"example\": \"linux-version\"}, {\"index\": 4, \"alias\": \"textprocessing:1003\", \"command\": \"head\", \"intent\": \"output the first part of files\", \"score\": 0.0081, \"example\": \"head\"}, {\"index\": 5, \"alias\": \"keyboard:554\", \"command\": \"makejvf\", \"intent\": \"gle/double prime quotation marks (so-called \\\"minute\\\") in ver- tical writing.  The replacement is realized  by  manipulating glyphs of prime and double prime (JIS 0x216C and 0x216D; Uni- code U+2032 and U+2033), not by  putting  actual  glyphs  de- signed    for    quotation    marks   (Unicode   U+301D   and U+301E/U+301F).\", \"score\": 0.0079, \"example\": \"makejvf -m        Replace single/double  quotation  marks  (',  '')  with  sin-\"}, {\"index\": 6, \"alias\": \"textprocessing:260\", \"command\": \"comm\", \"intent\": \"compare two sorted files line by line\", \"score\": 0.0079, \"example\": \"comm\"}, {\"index\": 7, \"alias\": \"filesystem:2393\", \"command\": \"ppmrainbow\", \"intent\": \"ppmrainbow [-width=number] [-height=number] [-tmpdir=directory] [-norepeat] [-ver- bose] color ...\", \"score\": 0.0078, \"example\": \"ppmrainbow\"}, {\"index\": 8, \"alias\": \"textprocessing:447\", \"command\": \"diff3\", \"intent\": \"compare three files line by line\", \"score\": 0.0078, \"example\": \"diff3\"}, {\"index\": 9, \"alias\": \"processmanagement:1347\", \"command\": \"linux-run-hooks\", \"intent\": \"linux-run-hooks image MAINT-SCRIPT KERNEL-VER IMAGE-PATH -- MAINT-PARAMS ... linux-run-hooks headers MAINT-SCRIPT KERNEL-VER -- MAINT-PARAMS ...\", \"score\": 0.0077, \"example\": \"linux-run-hooks\"}, {\"index\": 10, \"alias\": \"textprocessing:2483\", \"command\": \"sort\", \"intent\": \"sort lines of text files\", \"score\": 0.0077, \"example\": \"sort\"}]"
+              },
+              {
+                "step_number": 2,
+                "thought": null,
+                "tool_name": "model:ollama",
+                "tool_input": {
+                  "model_id": "qwen2.5:3b",
+                  "candidate_count": 10
+                },
+                "observation": "{\n    \"selected_index\": 4,\n    \"explanation\": \"head muestra las primeras líneas de un archivo, lo que cumple con la solicitud del usuario\"\n}"
+              },
+              {
+                "step_number": 3,
+                "thought": null,
+                "tool_name": "validate_selection",
+                "tool_input": {
+                  "selected_index": 4
+                },
+                "observation": "selected candidate index is valid"
+              }
+            ],
+            "raw_model_response": "{\n    \"selected_index\": 4,\n    \"explanation\": \"head muestra las primeras líneas de un archivo, lo que cumple con la solicitud del usuario\"\n}"
+          },
+          "latency_s": 70.87,
+          "sandbox_execution_latency_s": 2.01,
+          "end_to_end_latency_s": 72.88
+        }
+      ]
+    }
+  }
+}

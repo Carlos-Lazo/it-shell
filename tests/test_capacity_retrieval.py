@@ -31,6 +31,11 @@ def test_load_capacity_queries_uses_source_alias_command_and_partition(tmp_path)
             "capacities": [{
                 "capability_id": "filesystem.du",
                 "source_aliases": ["filesystem:10"],
+                "expected_function": "Estimate disk usage",
+                "required_inputs": ["path"],
+                "acceptance_criteria": ["Reports usage for the requested path"],
+                "must_not_assume": ["a path not provided by the user"],
+                "clarification_required_when": ["the target path is missing"],
                 "partition": "test",
                 "queries": [{
                     "text": "How much disk space does this use?",
@@ -51,6 +56,12 @@ def test_load_capacity_queries_uses_source_alias_command_and_partition(tmp_path)
         "category": "filesystem",
         "capability_id": "filesystem.du",
         "relevant_commands": ["du"],
+        "source_aliases": ["filesystem:10"],
+        "expected_function": "Estimate disk usage",
+        "required_inputs": ["path"],
+        "acceptance_criteria": ["Reports usage for the requested path"],
+        "must_not_assume": ["a path not provided by the user"],
+        "clarification_required_when": ["the target path is missing"],
     }]
 
 

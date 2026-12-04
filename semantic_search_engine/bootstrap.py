@@ -1,3 +1,4 @@
+import os
 from pathlib import Path
 from semantic_search_engine.engine import SemanticSearchEngine
 from semantic_search_engine.shared.config import load_config
@@ -17,7 +18,16 @@ from semantic_search_engine.response_formatter_service.service import ResponseFo
 from semantic_search_engine.llm.ollama_assistant import OllamaAssistant
 
 
-def create_engine(config_path: Path, assistant_backend: str | None = None):
+def create_engine(
+    config_path: Path,
+    assistant_backend: str | None = None,
+    *,
+    model_provider: str | None = None,
+    model_id: str | None = None,
+    api_key_env: str | None = None,
+    api_base: str | None = None,
+    model_timeout: float | None = None,
+):
     config=load_config(config_path)
     selected_assistant = (
         config.assistant_backend
@@ -26,6 +36,13 @@ def create_engine(config_path: Path, assistant_backend: str | None = None):
     )
     if not isinstance(selected_assistant, str) or selected_assistant not in {"rules", "ollama", "react"}:
         raise ValueError("assistant_backend debe ser 'rules', 'ollama' o 'react'")
+    if selected_assistant != "react" and any(
+        value is not None
+        for value in (model_provider, model_id, api_key_env, api_base, model_timeout)
+    ):
+        raise ValueError(
+            "model overrides require assistant_backend='react'"
+        )
     assistant = (
         OllamaAssistant(
             model=config.ollama_model,
@@ -60,13 +77,59 @@ def create_engine(config_path: Path, assistant_backend: str | None = None):
 
     if selected_assistant == "react":
         from semantic_search_engine.agent import AgentService, ReactCommandAgent
-        api_base = f"{config.ollama_base_url.rstrip('/')}/v1"
+        selected_provider = (
+            config.model_provider if model_provider is None else model_provider
+        )
+        selected_model = config.model_id if model_id is None else model_id
+        selected_key_env = (
+            config.model_api_key_env if api_key_env is None else api_key_env
+        )
+        selected_api_base = api_base if api_base is not None else config.model_api_base
+        selected_timeout = (
+            config.model_timeout if model_timeout is None else model_timeout
+        )
+        if not isinstance(selected_provider, str) or selected_provider not in {
+            "ollama",
+            "gemini",
+            "litellm",
+        }:
+            raise ValueError(f"Unsupported model provider: {selected_provider}")
+        if not isinstance(selected_model, str) or not selected_model.strip():
+            raise ValueError("model_id must not be empty")
+        if not isinstance(selected_key_env, str) or not selected_key_env.strip():
+            raise ValueError("api_key_env must not be empty")
+        selected_model = selected_model.strip()
+        selected_key_env = selected_key_env.strip()
+        if selected_api_base is not None and (
+            not isinstance(selected_api_base, str) or not selected_api_base.strip()
+        ):
+            raise ValueError("api_base must be a non-empty URL")
+        if isinstance(selected_api_base, str):
+            selected_api_base = selected_api_base.strip()
+        if (
+            isinstance(selected_timeout, bool)
+            or not isinstance(selected_timeout, (int, float))
+            or selected_timeout <= 0
+        ):
+            raise ValueError("model_timeout must be a positive number")
+        api_key = (
+            os.environ.get(selected_key_env)
+            if selected_provider != "ollama"
+            else None
+        )
+        if selected_provider != "ollama" and not api_key:
+            raise ValueError(
+                f"Set {selected_key_env} in the environment for "
+                f"the {selected_provider} provider"
+            )
         react_agent = ReactCommandAgent(
             retriever=retriever,
             command_resolver=CommandResolver(config.corpus_path),
-            model_id=config.ollama_model,
-            api_base=api_base,
-            timeout=config.ollama_timeout,
+            model_id=selected_model,
+            provider=selected_provider,
+            api_key=api_key,
+            api_base=selected_api_base,
+            timeout=selected_timeout,
         )
         assistant = AgentService(react_agent)
     retrieval=RetrievalService(

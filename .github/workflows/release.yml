@@ -1,0 +1,44 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - "v*"
+
+permissions:
+  contents: write
+
+jobs:
+  build-and-publish:
+    runs-on: ubuntu-24.04
+    env:
+      IT_SHELL_MAINTAINER: ${{ vars.IT_SHELL_MAINTAINER }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: dataset_builder/classifier/go.mod
+      - uses: astral-sh/setup-uv@v5
+      - name: Require a reviewed data license ledger
+        run: |
+          python -m dataset_builder.corpus.audit_sources --strict
+          test -f dataset_builder/corpus/NOTICE
+          test -d dataset_builder/corpus/LICENSES
+      - run: uv sync --locked --extra dev
+      - run: uv run python -m dataset_builder.corpus.validate_corpus --check
+      - run: uv run pytest -q
+      - run: go test ./...
+        working-directory: dataset_builder/classifier
+      - name: Build release artifacts
+        run: |
+          version="$(python -c 'import tomllib; print(tomllib.load(open("pyproject.toml", "rb"))["project"]["version"])')"
+          test "$GITHUB_REF_NAME" = "v$version"
+          uv build
+          packaging/build-data-deb.sh "$version"
+      - name: Publish GitHub release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release create "$GITHUB_REF_NAME" dist/* --generate-notes

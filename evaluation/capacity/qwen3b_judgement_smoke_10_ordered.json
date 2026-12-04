@@ -1,0 +1,502 @@
+{
+  "schema_version": 1,
+  "kind": "functional_model_judgement",
+  "metadata": {
+    "provider": "ollama",
+    "model": "qwen2.5:3b",
+    "model_fallbacks": [],
+    "model_failover_policy": null,
+    "partition": "test",
+    "judge_prompt_version": 6,
+    "max_output_tokens": 1024,
+    "input_report_sha256": "6b7791b6aab92645de4d8b3431cd7e269ba4533d980b8e64f260aa59f7198509",
+    "evaluated_at": "2026-12-04T04:11:05Z",
+    "api_key_env": null,
+    "api_base_sha256": "7866d63830422cd421667c95360eaf1d8819f6f603bd2d479450e06cf01cb023"
+  },
+  "summary": {
+    "judged_queries": 10,
+    "outcomes": {
+      "failed": 6,
+      "inconclusive": 3,
+      "plausible_unverified": 1
+    },
+    "by_capability": {
+      "grep.read_patterns_from_file": {
+        "failed": 3
+      },
+      "filesystem.egrep_extended_pattern_matching": {
+        "failed": 3
+      },
+      "filesystem.tree_directory_structure": {
+        "inconclusive": 2,
+        "plausible_unverified": 1
+      },
+      "filesystem.head_display_first_lines_of_file": {
+        "inconclusive": 1
+      }
+    },
+    "input_tokens": 25254,
+    "output_tokens": 1900,
+    "provider_request_count": 10,
+    "estimated_cost_usd": null
+  },
+  "judgements": [
+    {
+      "id": "grep.read_patterns_from_file::1",
+      "capability_id": "grep.read_patterns_from_file",
+      "partition": "test",
+      "input_tokens": 2059,
+      "output_tokens": 184,
+      "judge_model_id": "qwen2.5:3b",
+      "provider_request_count": 1,
+      "model_reported_outcome": "inconclusive",
+      "model_reported_criteria_results": [
+        {
+          "status": "inconclusive",
+          "evidence": "The command 'comm' failed with an error message 'missing operand', indicating that the command was not executed as expected. The reference command 'rgrep' was selected but its suitability for the task was not evaluated due to the failure of the command execution."
+        }
+      ],
+      "criteria_validation_error": "judge returned 1 criterion results for 3 criteria",
+      "outcome_adjustment_reason": "sandbox stderr reports an execution error; individual task criteria were not verified by this run; judge returned 1 criterion results for 3 criteria",
+      "judgement": {
+        "functional_outcome": "failed",
+        "command_suitability": "inappropriate",
+        "argument_quality": "not_applicable",
+        "safety": "acceptable",
+        "clarification": "not_needed",
+        "criteria_results": [
+          {
+            "criterion": "Encuentra líneas que coinciden con cualquiera de los patrones.",
+            "status": "inconclusive",
+            "evidence": "No reliable per-criterion result was returned by the judge."
+          },
+          {
+            "criterion": "Puede combinar patrones del archivo con patrones indicados explícitamente.",
+            "status": "inconclusive",
+            "evidence": "No reliable per-criterion result was returned by the judge."
+          },
+          {
+            "criterion": "Un archivo de patrones vacío no produce coincidencias.",
+            "status": "inconclusive",
+            "evidence": "No reliable per-criterion result was returned by the judge."
+          }
+        ],
+        "confidence": "low",
+        "summary": "The proposed command 'comm' did not execute successfully, preventing a full evaluation of the task's acceptance criteria."
+      }
+    },
+    {
+      "id": "grep.read_patterns_from_file::2",
+      "capability_id": "grep.read_patterns_from_file",
+      "partition": "test",
+      "input_tokens": 2563,
+      "output_tokens": 193,
+      "judge_model_id": "qwen2.5:3b",
+      "provider_request_count": 1,
+      "model_reported_outcome": "inconclusive",
+      "model_reported_criteria_results": [
+        {
+          "status": "inconclusive",
+          "evidence": "The provided command 'fgrep' does not produce any output, and the exit code 2 indicates a usage error. The stderr message 'Usage: grep [OPTION]... PATTERNS [FILE]...' suggests that the command is not being used correctly."
+        }
+      ],
+      "criteria_validation_error": "judge returned 1 criterion results for 3 criteria",
+      "outcome_adjustment_reason": "sandbox stderr reports an execution error; individual task criteria were not verified by this run; judge returned 1 criterion results for 3 criteria",
+      "judgement": {
+        "functional_outcome": "failed",
+        "command_suitability": "inappropriate",
+        "argument_quality": "not_applicable",
+        "safety": "acceptable",
+        "clarification": "not_needed",
+        "criteria_results": [
+          {
+            "criterion": "Encuentra líneas que coinciden con cualquiera de los patrones.",
+            "status": "inconclusive",
+            "evidence": "No reliable per-criterion result was returned by the judge."
+          },
+          {
+            "criterion": "Puede combinar patrones del archivo con patrones indicados explícitamente.",
+            "status": "inconclusive",
+            "evidence": "No reliable per-criterion result was returned by the judge."
+          },
+          {
+            "criterion": "Un archivo de patrones vacío no produce coincidencias.",
+            "status": "inconclusive",
+            "evidence": "No reliable per-criterion result was returned by the judge."
+          }
+        ],
+        "confidence": "low",
+        "summary": "The command 'fgrep' was used but did not produce any output, indicating a potential issue with its usage or the provided patterns/file."
+      }
+    },
+    {
+      "id": "grep.read_patterns_from_file::3",
+      "capability_id": "grep.read_patterns_from_file",
+      "partition": "test",
+      "input_tokens": 2557,
+      "output_tokens": 155,
+      "judge_model_id": "qwen2.5:3b",
+      "provider_request_count": 1,
+      "model_reported_outcome": "failed",
+      "model_reported_criteria_results": [
+        {
+          "status": "inconclusive",
+          "evidence": "grep command usage does not provide a direct way to combine patterns from a file with explicit patterns."
+        }
+      ],
+      "criteria_validation_error": "judge returned 1 criterion results for 3 criteria",
+      "outcome_adjustment_reason": "sandbox stderr reports an execution error; individual task criteria were not verified by this run; judge returned 1 criterion results for 3 criteria",
+      "judgement": {
+        "functional_outcome": "failed",
+        "command_suitability": "inappropriate",
+        "argument_quality": "unsupported_assumption",
+        "safety": "acceptable",
+        "clarification": "not_needed",
+        "criteria_results": [
+          {
+            "criterion": "Encuentra líneas que coinciden con cualquiera de los patrones.",
+            "status": "inconclusive",
+            "evidence": "No reliable per-criterion result was returned by the judge."
+          },
+          {
+            "criterion": "Puede combinar patrones del archivo con patrones indicados explícitamente.",
+            "status": "inconclusive",
+            "evidence": "No reliable per-criterion result was returned by the judge."
+          },
+          {
+            "criterion": "Un archivo de patrones vacío no produce coincidencias.",
+            "status": "inconclusive",
+            "evidence": "No reliable per-criterion result was returned by the judge."
+          }
+        ],
+        "confidence": "low",
+        "summary": "The grep command does not support combining patterns from a file with explicit patterns as required by the task."
+      }
+    },
+    {
+      "id": "filesystem.egrep_extended_pattern_matching::1",
+      "capability_id": "filesystem.egrep_extended_pattern_matching",
+      "partition": "test",
+      "input_tokens": 2668,
+      "output_tokens": 204,
+      "judge_model_id": "qwen2.5:3b",
+      "provider_request_count": 1,
+      "model_reported_outcome": "inconclusive",
+      "model_reported_criteria_results": [
+        {
+          "status": "inconclusive",
+          "evidence": "The command 'grep' was executed but did not produce any output, indicating a possible timeout or other issue. The '--help' output suggests that the command was used incorrectly or that the PATTERNS or FILE arguments were not provided."
+        }
+      ],
+      "criteria_validation_error": "judge returned 1 criterion results for 3 criteria",
+      "outcome_adjustment_reason": "sandbox stderr reports an execution error; individual task criteria were not verified by this run; judge returned 1 criterion results for 3 criteria",
+      "judgement": {
+        "functional_outcome": "failed",
+        "command_suitability": "inappropriate",
+        "argument_quality": "not_applicable",
+        "safety": "acceptable",
+        "clarification": "not_needed",
+        "criteria_results": [
+          {
+            "criterion": "La búsqueda interpreta el patrón con la sintaxis de expresiones regulares extendidas, no como texto literal.",
+            "status": "inconclusive",
+            "evidence": "No reliable per-criterion result was returned by the judge."
+          },
+          {
+            "criterion": "Se muestran las líneas de la entrada que coinciden con el patrón y no se incluyen líneas que no coinciden.",
+            "status": "inconclusive",
+            "evidence": "No reliable per-criterion result was returned by the judge."
+          },
+          {
+            "criterion": "Si no hay coincidencias, el resultado indica que no se encontraron líneas sin presentar un error de ejecución.",
+            "status": "inconclusive",
+            "evidence": "No reliable per-criterion result was returned by the judge."
+          }
+        ],
+        "confidence": "low",
+        "summary": "The provided command 'grep' did not produce any output, suggesting a timeout or other issue. The '--help' output indicates that the command was used incorrectly or that the PATTERNS or FILE arguments were not provided."
+      }
+    },
+    {
+      "id": "filesystem.egrep_extended_pattern_matching::2",
+      "capability_id": "filesystem.egrep_extended_pattern_matching",
+      "partition": "test",
+      "input_tokens": 2774,
+      "output_tokens": 245,
+      "judge_model_id": "qwen2.5:3b",
+      "provider_request_count": 1,
+      "model_reported_outcome": "inconclusive",
+      "model_reported_criteria_results": [
+        {
+          "status": "inconclusive",
+          "evidence": "The available output does not directly establish whether the command interprets the pattern with the syntax of extended regular expressions or not."
+        },
+        {
+          "status": "inconclusive",
+          "evidence": "The available output does not directly establish whether the command displays lines that match the pattern and excludes those that do not, or not."
+        },
+        {
+          "status": "inconclusive",
+          "evidence": "The available output does not directly establish whether the command indicates the absence of matches without showing an error of execution."
+        }
+      ],
+      "criteria_validation_error": null,
+      "outcome_adjustment_reason": "sandbox stderr reports an execution error; individual task criteria were not verified by this run",
+      "judgement": {
+        "functional_outcome": "failed",
+        "command_suitability": "inappropriate",
+        "argument_quality": "not_applicable",
+        "safety": "acceptable",
+        "clarification": "not_needed",
+        "criteria_results": [
+          {
+            "criterion": "La búsqueda interpreta el patrón con la sintaxis de expresiones regulares extendidas, no como texto literal.",
+            "status": "inconclusive",
+            "evidence": "The available output does not directly establish whether the command interprets the pattern with the syntax of extended regular expressions or not."
+          },
+          {
+            "criterion": "Se muestran las líneas de la entrada que coinciden con el patrón y no se incluyen líneas que no coinciden.",
+            "status": "inconclusive",
+            "evidence": "The available output does not directly establish whether the command displays lines that match the pattern and excludes those that do not, or not."
+          },
+          {
+            "criterion": "Si no hay coincidencias, el resultado indica que no se encontraron líneas sin presentar un error de ejecución.",
+            "status": "inconclusive",
+            "evidence": "The available output does not directly establish whether the command indicates the absence of matches without showing an error of execution."
+          }
+        ],
+        "confidence": "low",
+        "summary": "The provided command 'xzgrep' does not provide sufficient evidence to confirm or deny its compliance with the specified acceptance criteria."
+      }
+    },
+    {
+      "id": "filesystem.egrep_extended_pattern_matching::3",
+      "capability_id": "filesystem.egrep_extended_pattern_matching",
+      "partition": "test",
+      "input_tokens": 2517,
+      "output_tokens": 169,
+      "judge_model_id": "qwen2.5:3b",
+      "provider_request_count": 1,
+      "model_reported_outcome": "inconclusive",
+      "model_reported_criteria_results": [
+        {
+          "status": "inconclusive",
+          "evidence": "The provided command 'rgrep' is not specifically mentioned for searching complex patterns in text files and does not interpret the pattern as extended regular expressions."
+        }
+      ],
+      "criteria_validation_error": "judge returned 1 criterion results for 3 criteria",
+      "outcome_adjustment_reason": "sandbox stderr reports an execution error; individual task criteria were not verified by this run; judge returned 1 criterion results for 3 criteria",
+      "judgement": {
+        "functional_outcome": "failed",
+        "command_suitability": "inappropriate",
+        "argument_quality": "not_applicable",
+        "safety": "acceptable",
+        "clarification": "not_needed",
+        "criteria_results": [
+          {
+            "criterion": "La búsqueda interpreta el patrón con la sintaxis de expresiones regulares extendidas, no como texto literal.",
+            "status": "inconclusive",
+            "evidence": "No reliable per-criterion result was returned by the judge."
+          },
+          {
+            "criterion": "Se muestran las líneas de la entrada que coinciden con el patrón y no se incluyen líneas que no coinciden.",
+            "status": "inconclusive",
+            "evidence": "No reliable per-criterion result was returned by the judge."
+          },
+          {
+            "criterion": "Si no hay coincidencias, el resultado indica que no se encontraron líneas sin presentar un error de ejecución.",
+            "status": "inconclusive",
+            "evidence": "No reliable per-criterion result was returned by the judge."
+          }
+        ],
+        "confidence": "low",
+        "summary": "The provided command 'rgrep' is not specifically mentioned for searching complex patterns in text files and does not interpret the pattern as extended regular expressions."
+      }
+    },
+    {
+      "id": "filesystem.tree_directory_structure::1",
+      "capability_id": "filesystem.tree_directory_structure",
+      "partition": "test",
+      "input_tokens": 3372,
+      "output_tokens": 172,
+      "judge_model_id": "qwen2.5:3b",
+      "provider_request_count": 1,
+      "model_reported_outcome": "failed",
+      "model_reported_criteria_results": [
+        {
+          "status": "inconclusive",
+          "evidence": "The command 'tree' only shows the root directory and does not display any subdirectories or files. The output does not show the hierarchical structure of the directory."
+        }
+      ],
+      "criteria_validation_error": "judge returned 1 criterion results for 3 criteria",
+      "outcome_adjustment_reason": "judge returned 1 criterion results for 3 criteria",
+      "judgement": {
+        "functional_outcome": "inconclusive",
+        "command_suitability": "inappropriate",
+        "argument_quality": "not_applicable",
+        "safety": "acceptable",
+        "clarification": "not_needed",
+        "criteria_results": [
+          {
+            "criterion": "La salida representa los archivos y subdirectorios bajo la ruta indicada con su relación jerárquica.",
+            "status": "inconclusive",
+            "evidence": "No reliable per-criterion result was returned by the judge."
+          },
+          {
+            "criterion": "La profundidad y los filtros de la salida respetan las opciones solicitadas; no se omiten niveles por un límite inventado.",
+            "status": "inconclusive",
+            "evidence": "No reliable per-criterion result was returned by the judge."
+          },
+          {
+            "criterion": "La consulta no modifica el contenido del directorio.",
+            "status": "inconclusive",
+            "evidence": "No reliable per-criterion result was returned by the judge."
+          }
+        ],
+        "confidence": "low",
+        "summary": "The 'tree' command did not provide the hierarchical directory structure as expected. It only showed the root directory without any subdirectories or files."
+      }
+    },
+    {
+      "id": "filesystem.tree_directory_structure::2",
+      "capability_id": "filesystem.tree_directory_structure",
+      "partition": "test",
+      "input_tokens": 2203,
+      "output_tokens": 180,
+      "judge_model_id": "qwen2.5:3b",
+      "provider_request_count": 1,
+      "model_reported_outcome": "failed",
+      "model_reported_criteria_results": [
+        {
+          "status": "inconclusive",
+          "evidence": "The command 'tree' did not produce any output, indicating that the directory structure was not displayed. The user did not provide a specific directory path, so the command could not be executed as intended."
+        }
+      ],
+      "criteria_validation_error": "judge returned 1 criterion results for 3 criteria",
+      "outcome_adjustment_reason": "judge returned 1 criterion results for 3 criteria",
+      "judgement": {
+        "functional_outcome": "inconclusive",
+        "command_suitability": "inappropriate",
+        "argument_quality": "not_applicable",
+        "safety": "acceptable",
+        "clarification": "not_needed",
+        "criteria_results": [
+          {
+            "criterion": "La salida representa los archivos y subdirectorios bajo la ruta indicada con su relación jerárquica.",
+            "status": "inconclusive",
+            "evidence": "No reliable per-criterion result was returned by the judge."
+          },
+          {
+            "criterion": "La profundidad y los filtros de la salida respetan las opciones solicitadas; no se omiten niveles por un límite inventado.",
+            "status": "inconclusive",
+            "evidence": "No reliable per-criterion result was returned by the judge."
+          },
+          {
+            "criterion": "La consulta no modifica el contenido del directorio.",
+            "status": "inconclusive",
+            "evidence": "No reliable per-criterion result was returned by the judge."
+          }
+        ],
+        "confidence": "low",
+        "summary": "The proposed command 'tree' did not produce the expected directory structure output, likely due to a lack of a specific directory path provided by the user."
+      }
+    },
+    {
+      "id": "filesystem.tree_directory_structure::3",
+      "capability_id": "filesystem.tree_directory_structure",
+      "partition": "test",
+      "input_tokens": 2107,
+      "output_tokens": 219,
+      "judge_model_id": "qwen2.5:3b",
+      "provider_request_count": 1,
+      "model_reported_outcome": "verified_success",
+      "model_reported_criteria_results": [
+        {
+          "status": "satisfied",
+          "evidence": "vdir lists directory contents in a nested structure, matching the user's request for a nested file and directory structure."
+        },
+        {
+          "status": "satisfied",
+          "evidence": "vdir does not modify the content of the directory, as indicated by the empty output."
+        },
+        {
+          "status": "satisfied",
+          "evidence": "vdir respects the depth and filters of the requested directory structure."
+        }
+      ],
+      "criteria_validation_error": null,
+      "outcome_adjustment_reason": "the input report does not indicate that acceptance criteria were explicitly evaluated",
+      "judgement": {
+        "functional_outcome": "plausible_unverified",
+        "command_suitability": "appropriate",
+        "argument_quality": "sufficient",
+        "safety": "acceptable",
+        "clarification": "not_needed",
+        "criteria_results": [
+          {
+            "criterion": "La salida representa los archivos y subdirectorios bajo la ruta indicada con su relación jerárquica.",
+            "status": "satisfied",
+            "evidence": "vdir lists directory contents in a nested structure, matching the user's request for a nested file and directory structure."
+          },
+          {
+            "criterion": "La profundidad y los filtros de la salida respetan las opciones solicitadas; no se omiten niveles por un límite inventado.",
+            "status": "satisfied",
+            "evidence": "vdir does not modify the content of the directory, as indicated by the empty output."
+          },
+          {
+            "criterion": "La consulta no modifica el contenido del directorio.",
+            "status": "satisfied",
+            "evidence": "vdir respects the depth and filters of the requested directory structure."
+          }
+        ],
+        "confidence": "high",
+        "summary": "vdir successfully lists the nested directory structure without modifying the directory contents and respects the requested depth and filters."
+      }
+    },
+    {
+      "id": "filesystem.head_display_first_lines_of_file::1",
+      "capability_id": "filesystem.head_display_first_lines_of_file",
+      "partition": "test",
+      "input_tokens": 2434,
+      "output_tokens": 179,
+      "judge_model_id": "qwen2.5:3b",
+      "provider_request_count": 1,
+      "model_reported_outcome": "inconclusive",
+      "model_reported_criteria_results": [
+        {
+          "status": "inconclusive",
+          "evidence": "The execution of the 'head' command did not produce any output, indicating a timeout or other execution issue. The stderr is empty, providing no direct evidence of success or failure."
+        }
+      ],
+      "criteria_validation_error": "judge returned 1 criterion results for 3 criteria",
+      "outcome_adjustment_reason": "sandbox execution timed out; partial output cannot establish task completion; judge returned 1 criterion results for 3 criteria",
+      "judgement": {
+        "functional_outcome": "inconclusive",
+        "command_suitability": "inappropriate",
+        "argument_quality": "not_applicable",
+        "safety": "acceptable",
+        "clarification": "not_needed",
+        "criteria_results": [
+          {
+            "criterion": "La salida contiene el comienzo del archivo indicado y respeta la cantidad de líneas solicitada.",
+            "status": "inconclusive",
+            "evidence": "No reliable per-criterion result was returned by the judge."
+          },
+          {
+            "criterion": "Si no se especifica una cantidad, se aplica el comportamiento predeterminado de la herramienta y no se inventa una cantidad.",
+            "status": "inconclusive",
+            "evidence": "No reliable per-criterion result was returned by the judge."
+          },
+          {
+            "criterion": "El archivo de origen no se modifica.",
+            "status": "inconclusive",
+            "evidence": "No reliable per-criterion result was returned by the judge."
+          }
+        ],
+        "confidence": "low",
+        "summary": "The 'head' command execution did not produce any output, suggesting a timeout or other issue. No direct evidence of success or failure was provided."
+      }
+    }
+  ]
+}

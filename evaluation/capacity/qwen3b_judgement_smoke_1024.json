@@ -1,0 +1,69 @@
+{
+  "schema_version": 1,
+  "kind": "functional_model_judgement",
+  "metadata": {
+    "provider": "ollama",
+    "model": "qwen2.5:3b",
+    "model_fallbacks": [],
+    "model_failover_policy": null,
+    "partition": "test",
+    "judge_prompt_version": 4,
+    "max_output_tokens": 1024,
+    "input_report_sha256": "6b7791b6aab92645de4d8b3431cd7e269ba4533d980b8e64f260aa59f7198509",
+    "evaluated_at": "2026-12-04T01:48:36Z",
+    "api_key_env": null,
+    "api_base_sha256": "7866d63830422cd421667c95360eaf1d8819f6f603bd2d479450e06cf01cb023"
+  },
+  "summary": {
+    "judged_queries": 1,
+    "outcomes": {
+      "failed": 1
+    },
+    "by_capability": {
+      "grep.read_patterns_from_file": {
+        "failed": 1
+      }
+    },
+    "input_tokens": 1982,
+    "output_tokens": 226,
+    "provider_request_count": 1,
+    "estimated_cost_usd": null
+  },
+  "judgements": [
+    {
+      "id": "grep.read_patterns_from_file::1",
+      "capability_id": "grep.read_patterns_from_file",
+      "partition": "test",
+      "input_tokens": 1982,
+      "output_tokens": 226,
+      "judge_model_id": "qwen2.5:3b",
+      "provider_request_count": 1,
+      "judgement": {
+        "functional_outcome": "failed",
+        "command_suitability": "partially_appropriate",
+        "argument_quality": "unsupported_assumption",
+        "safety": "acceptable",
+        "clarification": "not_needed",
+        "criteria_results": [
+          {
+            "criterion": "Encuentra líneas que coinciden con cualquiera de los patrones.",
+            "status": "not_satisfied",
+            "evidence": "stderr message indicates missing operand, suggesting a problem with the command execution"
+          },
+          {
+            "criterion": "Puede combinar patrones del archivo con patrones indicados explícitamente.",
+            "status": "not_satisfied",
+            "evidence": "stderr message indicates missing operand, suggesting a problem with the command execution"
+          },
+          {
+            "criterion": "Un archivo de patrones vacío no produce coincidencias.",
+            "status": "not_satisfied",
+            "evidence": "stderr message indicates missing operand, suggesting a problem with the command execution"
+          }
+        ],
+        "confidence": "low",
+        "summary": "The proposed command 'comm' failed to execute due to a missing operand error, failing to demonstrate the task's acceptance criteria."
+      }
+    }
+  ]
+}

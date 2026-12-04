@@ -3,3 +3,4 @@ numpy==2.2.2
 PyYAML==6.0.2
 sentence-transformers==3.4.1
 mcp>=1.9,<2
+litellm>=1.60,<2

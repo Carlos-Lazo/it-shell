@@ -1,0 +1,27 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: dataset_builder/classifier/go.mod
+      - uses: astral-sh/setup-uv@v5
+      - run: uv sync --locked --extra dev
+      - run: uv run python -m dataset_builder.corpus.validate_corpus --check
+      - run: uv run python -m dataset_builder.corpus.audit_sources
+      - run: uv run pytest -q
+      - run: go test ./...
+        working-directory: dataset_builder/classifier

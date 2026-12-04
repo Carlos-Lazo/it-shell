@@ -135,6 +135,16 @@ def load_capacity_queries(
                     "category": category,
                     "capability_id": capability_id,
                     "relevant_commands": sorted(relevant_commands),
+                    "source_aliases": list(aliases),
+                    "expected_function": capability.get("expected_function", ""),
+                    "required_inputs": list(capability.get("required_inputs", [])),
+                    "acceptance_criteria": list(
+                        capability.get("acceptance_criteria", [])
+                    ),
+                    "must_not_assume": list(capability.get("must_not_assume", [])),
+                    "clarification_required_when": list(
+                        capability.get("clarification_required_when", [])
+                    ),
                 })
 
     if not records:

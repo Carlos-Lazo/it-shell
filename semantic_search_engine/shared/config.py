@@ -27,6 +27,11 @@ class EngineConfig:
     ollama_model: str = "qwen2.5:1.5b"
     ollama_base_url: str = "http://localhost:11434"
     ollama_timeout: float = 45.0
+    model_provider: str = "ollama"
+    model_id: str = "qwen2.5:1.5b"
+    model_api_key_env: str = "MODEL_API_KEY"
+    model_api_base: str | None = None
+    model_timeout: float = 45.0
 
 def load_config(path: Path) -> EngineConfig:
     data=yaml.safe_load(path.read_text(encoding='utf-8')) or {}
@@ -93,6 +98,44 @@ def load_config(path: Path) -> EngineConfig:
         or raw_ollama_timeout <= 0
     ):
         raise ValueError("ollama_timeout debe ser un número positivo")
+    model_provider = data.get('model_provider', 'ollama')
+    if not isinstance(model_provider, str) or model_provider not in {'ollama', 'gemini', 'litellm'}:
+        raise ValueError(
+            "model_provider debe ser 'ollama', 'gemini' o 'litellm'"
+        )
+    default_model_id = (
+        ollama_model
+        if model_provider == 'ollama'
+        else 'gemini-3.8-flash'
+        if model_provider == 'gemini'
+        else None
+    )
+    model_id = data.get('model_id', default_model_id)
+    if not isinstance(model_id, str) or not model_id.strip():
+        raise ValueError(
+            "model_id es obligatorio y debe ser no vacío para el proveedor elegido"
+        )
+    model_api_key_env = data.get(
+        'model_api_key_env',
+        'GEMINI_API_KEY' if model_provider == 'gemini' else 'MODEL_API_KEY',
+    )
+    if not isinstance(model_api_key_env, str) or not model_api_key_env.strip():
+        raise ValueError("model_api_key_env debe ser el nombre de una variable de entorno")
+    raw_model_api_base = data.get('model_api_base')
+    if raw_model_api_base is not None and (
+        not isinstance(raw_model_api_base, str) or not raw_model_api_base.strip()
+    ):
+        raise ValueError("model_api_base debe ser una URL no vacía")
+    model_api_base = raw_model_api_base
+    if model_api_base is None and model_provider == 'ollama':
+        model_api_base = ollama_base_url.strip().rstrip('/')
+    raw_model_timeout = data.get('model_timeout', raw_ollama_timeout)
+    if (
+        isinstance(raw_model_timeout, bool)
+        or not isinstance(raw_model_timeout, (int, float))
+        or raw_model_timeout <= 0
+    ):
+        raise ValueError("model_timeout debe ser un número positivo")
     return EngineConfig(
         index_path=(root/data['index_path']).resolve(),
         aliases_path=(root/data['aliases_path']).resolve(),
@@ -114,4 +157,13 @@ def load_config(path: Path) -> EngineConfig:
         ollama_model=ollama_model.strip(),
         ollama_base_url=ollama_base_url.strip().rstrip('/'),
         ollama_timeout=float(raw_ollama_timeout),
+        model_provider=model_provider,
+        model_id=model_id.strip(),
+        model_api_key_env=model_api_key_env.strip(),
+        model_api_base=(
+            model_api_base.strip().rstrip('/')
+            if isinstance(model_api_base, str)
+            else None
+        ),
+        model_timeout=float(raw_model_timeout),
     )

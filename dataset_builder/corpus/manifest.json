@@ -1,0 +1,134 @@
+{
+  "manifest_version": 1,
+  "corpus": {
+    "directory": "dataset_builder/corpus",
+    "categories": 14,
+    "documents": 30287,
+    "files": [
+      {
+        "file": "dataset_builder/corpus/c programming.yaml",
+        "category": "c programming",
+        "documents": 209,
+        "id_min": 1,
+        "id_max": 209,
+        "sha256": "ab830a7494a27ededb5af86780f98b4741ca1786e44594ddf71b53439fff64eb"
+      },
+      {
+        "file": "dataset_builder/corpus/cryptography.yaml",
+        "category": "cryptography",
+        "documents": 660,
+        "id_min": 1,
+        "id_max": 660,
+        "sha256": "f7466a674abe308ceeb27481b38c9cd65a9e76b9df5d7e883053118369fdfd9c"
+      },
+      {
+        "file": "dataset_builder/corpus/docker.yaml",
+        "category": "docker",
+        "documents": 2714,
+        "id_min": 1,
+        "id_max": 2714,
+        "sha256": "18f781ac507d273d45a3cd0b4a4535d251f9109449a6d20b64e4593ad74b7cba"
+      },
+      {
+        "file": "dataset_builder/corpus/filesystem.yaml",
+        "category": "filesystem",
+        "documents": 3491,
+        "id_min": 1,
+        "id_max": 3491,
+        "sha256": "5bf85b27cfa15ab2bac4fee48606a5e9e45f64fd4d60f4a824a609de4b4ebe65"
+      },
+      {
+        "file": "dataset_builder/corpus/git.yaml",
+        "category": "git",
+        "documents": 160,
+        "id_min": 1,
+        "id_max": 160,
+        "sha256": "cfaca497a9d1b52b11c3fc337f219447b37676140d1a6383f2c55b743cf05d40"
+      },
+      {
+        "file": "dataset_builder/corpus/hardwaremanagement.yaml",
+        "category": "hardwaremanagement",
+        "documents": 1909,
+        "id_min": 1,
+        "id_max": 1909,
+        "sha256": "e11f6c1cf83b1c2bfac7bdad5a43e2453903d04fd01d6b547422de806adbf5a7"
+      },
+      {
+        "file": "dataset_builder/corpus/keyboard.yaml",
+        "category": "keyboard",
+        "documents": 1426,
+        "id_min": 1,
+        "id_max": 1426,
+        "sha256": "6f623947596eebad4fd208649808d40929e1f8a25bab95a8096551d695c079ea"
+      },
+      {
+        "file": "dataset_builder/corpus/misc.yaml",
+        "category": "misc",
+        "documents": 3411,
+        "id_min": 1,
+        "id_max": 3411,
+        "sha256": "0f13a9f3aea6e390d8e4471105f74dd5bdf01ae0fa7186950bc97c9717525df9"
+      },
+      {
+        "file": "dataset_builder/corpus/networking.yaml",
+        "category": "networking",
+        "documents": 2310,
+        "id_min": 1,
+        "id_max": 2310,
+        "sha256": "41a63019669ab2ecd1127b7f8056dd12d6e90b5adda4d21686bf3f216ed1eab4"
+      },
+      {
+        "file": "dataset_builder/corpus/processmanagement.yaml",
+        "category": "processmanagement",
+        "documents": 3680,
+        "id_min": 1,
+        "id_max": 3680,
+        "sha256": "a48470248f357a10ab08153ec842747a415ee1e6b3152ee5f3c7bb2403400498"
+      },
+      {
+        "file": "dataset_builder/corpus/security.yaml",
+        "category": "security",
+        "documents": 2306,
+        "id_min": 1,
+        "id_max": 2306,
+        "sha256": "0e3b25aceb30449049a1e2341f664ca00c5e6db6c810388417375b1e18943e79"
+      },
+      {
+        "file": "dataset_builder/corpus/shellprogramming.yaml",
+        "category": "shellprogramming",
+        "documents": 2839,
+        "id_min": 1,
+        "id_max": 2839,
+        "sha256": "ced8f0e57979c50f32778c1b3709d325c61806abb5f35a48fb571354fbc400df"
+      },
+      {
+        "file": "dataset_builder/corpus/textprocessing.yaml",
+        "category": "textprocessing",
+        "documents": 3231,
+        "id_min": 1,
+        "id_max": 3231,
+        "sha256": "b2e0302c45767016fb218cae24bf4fad5122236d5872733e473b06f94a6162fc"
+      },
+      {
+        "file": "dataset_builder/corpus/usergroup.yaml",
+        "category": "usergroup",
+        "documents": 1941,
+        "id_min": 1,
+        "id_max": 1941,
+        "sha256": "8cac903183c5442cc7e0208fe5872b8daee93fee967be1921ef022177f963e09"
+      }
+    ]
+  },
+  "validation": {
+    "aliases_match_corpus_in_order": true,
+    "index_shape_matches_corpus": true
+  },
+  "artifacts": {
+    "dataset_builder/indexer/artifacts/all-mpnet-base-v2/aliases.npy": "bfbf9faad2464416bb9a475ca3c8e36dfaf5bf25b3ed9249c28aa171f74b74dc",
+    "dataset_builder/indexer/artifacts/all-mpnet-base-v2/index.faiss": "fa2cf360f5d4b0b8e7313455c222b6faddcaaf42c25d384deb75107c0afe7567"
+  },
+  "source_ledger": {
+    "file": "dataset_builder/corpus/sources.csv",
+    "sha256": "3e181717ed667a3131a0ddacf93e50d5bd41d2b02b9b6901e68b77a3896eb8d2"
+  }
+}

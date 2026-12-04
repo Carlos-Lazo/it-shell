@@ -1,5 +1,5 @@
 ESTADO DEL PROYECTO IT-SHELL
-Actualizado: 2026-11-20
+Actualizado: 2026-12-03
 
 1. PROPOSITO
 
@@ -12,7 +12,10 @@ la exploracion de herramientas, no reemplazar la revision humana.
 
 Preparacion offline
 
-1. webcrawling obtiene fuentes de Debian 12, Linux, Git y Docker.
+1. El repositorio conserva crawlers y archivos de origen de Debian 12, Linux,
+   Git y Docker; la cadena demostrada para los YAML actuales usa Debian, Git y
+   Docker. No se encontró evidencia de que Linux man-pages haya contribuido a
+   estos 14 archivos.
 2. classifier (Go) entrena un modelo TF-IDF con 297 ejemplos etiquetados y
    clasifica documentos Debian en categorias funcionales.
 3. corpus guarda documentos YAML con category, id, intent, command y example.
@@ -47,6 +50,10 @@ El diagrama editable de esta ruta esta en docs/flujo_consulta.drawio.
   a similitud coseno.
 - El índice BM25 v2 también fue reconstruido sobre los 30.287 documentos y sus
   checksums están incluidos en el manifiesto.
+- Los 14 YAML del corpus, `index.faiss` y `aliases.npy` están rastreados en Git.
+  Los CSV de origen no están versionados. La procedencia/licencia por documento
+  no se conserva; el estado de redistribución está bloqueado hasta completar la
+  auditoría de `dataset_builder/corpus/sources.csv`.
 
 El manifiesto `evaluation/retrieval_snapshot_v2.json` registra los conteos,
 hashes SHA-256, versión del modelo y validaciones de los artefactos.
@@ -102,16 +109,37 @@ mismo corte antes del cálculo de métricas hasta @10.
   `Comando:` requerida y se activa el fallback. El `✓`/`✗` de consola indica
   coincidencia del comando con la etiqueta, no éxito de ejecución; el exit
   code del sandbox es otra métrica y tampoco demuestra cumplimiento funcional.
-- Para resolverlo se implementó el protocolo v5: retrieval Top-5 en Python,
-  una llamada al endpoint Ollama `/api/chat` con modo JSON, validación estricta
-  de esquema y alias, comando canónico del corpus y fallback Top-1 con causa
-  registrada. Se eliminaron tool-calls libres y reintentos ReAct del flujo de
-  evaluación. El piloto de 12 consultas por modelo y la evaluación completa
-  v5 quedan pendientes.
-- La CLI puede usar Ollama de forma opcional, manteniendo reglas como opción
-  predeterminada. Las propuestas se validan y quedan marcadas como no
-  ejecutables; esto no equivale a demostrar que cada propuesta sea
-  funcionalmente correcta.
+- El flujo evaluado más reciente usa selección estructurada de un turno:
+  Python recupera candidatos, el proveedor devuelve una selección JSON por
+  índice y el programa valida el rango antes de cargar el comando del corpus. La
+  evaluación completa de `qwen2.5:3b` sobre 122 consultas, Top-10 y retrieval
+  denso obtuvo 73/122 (59,8 %), 19/36 (52,8 %) en test, JSON válido en
+  119/122 (97,5 %), 3 fallbacks y latencia media de 85,65 s/query. El informe
+  es `evaluation/capacity/structured_qwen_3b_no_sandbox_full.md`. El acierto
+  compara contra los comandos anotados: una alternativa válida no listada
+  también cuenta como incorrecta; la cifra no es por sí sola una medición de
+  utilidad funcional.
+- El híbrido RRF obtuvo 55/86 (63,9 %) en development y 17/36 (47,2 %) en test;
+  combinado, 72/122 (59,0 %), frente a 73/122 (59,8 %) con dense. No se adopta
+  como predeterminado; los informes están en
+  `evaluation/capacity/structured_qwen_3b_hybrid_rrf_development_local.md` y
+  `evaluation/capacity/structured_qwen_3b_hybrid_rrf_test_local.md`.
+- Las paráfrasis mejoraron BM25 en un benchmark exploratorio de 32 consultas:
+  Hit@10 subió de 56,3 % a 68,8 % y MRR de 0,367 a 0,472. En híbrido, Hit@10
+  pasó de 78,1 % a 81,3 %, pero nDCG@10 bajó de 0,278 a 0,270. La muestra es
+  acotada y el resultado RRF end-to-end no mejora la selección final; generar
+  paráfrasis no es requisito para cerrar esta evaluación.
+- Los pilotos de 12 consultas de `qwen2.5:1.5b` y
+  `qwen2.5-coder:1.5b` no constituyen una comparación completa y quedan como
+  evidencia exploratoria fuera del alcance actual. El piloto del juez
+  funcional Qwen 3B en 10 tareas no tuvo ningún `verified_success` y produjo
+  respuestas incompletas/inconclusas; no es una métrica de producto.
+- La integración de modelos se está generalizando con Ollama local y LiteLLM
+  para proveedores externos. La configuración selecciona proveedor/modelo y
+  lee la clave de una variable de entorno; los modelos fuera del catálogo
+  LiteLLM requieren un adaptador.
+- Las propuestas se validan y quedan marcadas como no ejecutables; esto no
+  equivale a demostrar que cada propuesta sea funcionalmente correcta.
 
 Los resultados ReAct y la interpretación están en
 `evaluation/capacity/react_1_5b_report.md`,
@@ -132,14 +160,18 @@ generarlos.
 - Hay pruebas unitarias para componentes Python y Go. Aún falta una evaluación
   funcional end-to-end que compruebe propuestas completas y sus argumentos
   contra efectos esperados en un entorno aislado.
-- La evaluación ReAct actual no es concluyente para comparar la capacidad de
-  los SLM: el fallback se activa en más del 94 % de las consultas. Corregir la
-  integración/formato de tool-calling y medir por separado llamadas válidas,
-  errores de parseo y respuestas finales aceptadas antes de usarla como
-  comparación de modelos. El protocolo v5 implementa este cambio, pero todavía
-  requiere un piloto y nuevas corridas; los informes v4 son históricos.
-- El corpus y los artefactos binarios están ignorados por Git; el manifiesto
-  proporciona checksums, pero falta definir una política de distribución.
+- La evaluación estructurada de Qwen 3B mide selección frente a las etiquetas
+  existentes. No adjudica comandos funcionalmente equivalentes no anotados ni
+  verifica por sí sola argumentos o cumplimiento semántico. La latencia media
+  (85,65 s/query) sigue siendo una métrica importante para valorar el uso
+  interactivo; falta compararla con Gemini y medirla en el flujo previsto.
+- La comparación completa entre los dos modelos 1.5B no se ejecutó bajo el
+  protocolo estructurado; sus pilotos pequeños no permiten declarar un ganador.
+  Se excluye del alcance actual de cierre.
+- El corpus YAML y el índice FAISS están rastreados por Git, pero no se ha
+  aclarado el permiso para redistribuirlos. La auditoría y el control estricto
+  están documentados en `docs/auditoria_licencias_corpus.md`; el empaquetado
+  queda bloqueado mientras haya fuentes o licencias sin verificar.
 - El benchmark de selección mide si el comando del alias elegido coincide con
   la etiqueta. No valida sintaxis completa, argumentos, comportamiento,
   seguridad funcional ni ejecución del comando.
@@ -150,25 +182,18 @@ generarlos.
 
 7. MEJORAS PROPUESTAS, EN ORDEN
 
-1. Ejecutar el piloto del protocolo v5 para ambos modelos; si se confirma el
-   contrato JSON/alias, correr el benchmark completo y comparar acierto del
-   modelo sin fallback frente al fallback y al total.
-2. Evaluar el flujo sobre consultas anotadas: análisis, recuperación,
-   selección, ensamblado de argumentos, abstención y propuesta validada.
-   Mantener el test reservado hasta congelar el protocolo.
-3. Analizar errores de BGE-M3 por consulta, idioma y categoría; separar fallos
-   de retrieval de fallos de selección y priorizar consultas sin candidato
-   relevante en Top-15.
-4. Ejecutar validaciones funcionales de propuestas en un sandbox descartable,
-   sin permitir ejecución sobre el sistema anfitrión.
-5. Verificar y documentar la procedencia de los textos con los que se generaron
-   los vectores BGE; regenerarlos si no se puede certificar alineación con el
-   corpus evaluado.
-6. Mantener FAISS como referencia densa: los resultados históricos de BM25 no
-   justifican reemplazarlo. Comparar nuevas variantes BM25/híbridas solo con
-   corpus, candidatos, consultas y parámetros controlados.
-7. Consolidar suite Python/Go y benchmarks reproducibles en CI; definir una
-   política para distribuir corpus y artefactos ignorados por Git.
+1. Cierre actual: conservar FAISS denso como predeterminado y registrar RRF con
+   paráfrasis como experimento no adoptado.
+2. Si se busca mejorar el producto más allá del alcance evaluado, crear pruebas
+   funcionales con aserciones explícitas para argumentos, efectos esperados,
+   aclaración y abstención. Un `exit code 0` no basta.
+3. La comparación completa de los dos modelos 1.5B queda como trabajo futuro,
+   no como bloqueo del cierre documentado.
+4. Verificar la procedencia de los textos fuente BGE si se pretende regenerar
+   o comparar índices; el snapshot de retrieval conserva checksums, pero los
+   vectores históricos no prueban por sí solos la revisión exacta del texto.
+5. Consolidar suite Python/Go en CI y completar la auditoría de licencias antes
+   de habilitar distribución de corpus e índices.
 
 8. ARCHIVOS DE REFERENCIA
 
@@ -211,9 +236,26 @@ ASPECTOS A DESTACAR
 
 PRÓXIMOS PASOS
 
-1. Refinar el tool-calling ReAct y su instrumentación; repetir la evaluación si
-   se mantiene este enfoque.
-2. Crear aserciones/fixtures funcionales de aceptación; el sandbox actual solo
-   registra exit code, no cumplimiento semántico.
-3. Consolidar el informe final sin equiparar el benchmark ReAct con la
-   comparación previa de selección BGE-M3 + Ollama.
+1. No se requieren más corridas para cerrar Fase 2: FAISS denso queda como
+   predeterminado; BM25 y RRF quedan documentados como no adoptados.
+2. Para publicar una distribución con datos, recuperar procedencia/licencias
+   por fuente o reemplazar las entradas no verificables. Hasta entonces no
+   crear el tag de release ni distribuir el `.deb`.
+3. Las mejoras de ReAct y las aserciones funcionales quedan como trabajo futuro,
+   no como métricas ya validadas ni como autorización para distribuir datos.
+
+CIERRE DE EVALUACION Y DISTRIBUCION
+
+- La comparación de retrieval favorece FAISS denso frente a BM25 y el
+  experimento RRF no supera la línea densa; FAISS sigue como predeterminado.
+- Las métricas de selección no prueban la corrección funcional de argumentos.
+  El piloto del juez funcional tampoco fue concluyente y no debe presentarse
+  como métrica validada.
+- El proyecto usa `uv.lock` y dispone de validación estructural/checksums para
+  el corpus y el índice FAISS.
+- El código original se declara GPL-3.0-or-later; esa licencia no cubre el
+  corpus. Debian data package y release con datos quedan bloqueados: 0/14
+  categorías tiene procedencia, licencia aplicable y redistribución verificadas
+  en conjunto. Para Docker se observó Apache-2.0 en la rama actual de docs, pero
+  no se registró la revisión descargada.
+- Agensi sigue pausado. No se ha publicado ni subido ningún paquete.
