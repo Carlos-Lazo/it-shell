@@ -48,6 +48,8 @@ dataset_builder/webcrawling/**/*.csv
 !semantic_search_engine/config/default.yaml
 !dataset_builder/corpus/*.yaml
 !evaluation/capacity/plain_source.yaml
+!evaluation/debian12_hybrid_precision.yaml
+!evaluation/debian12_hybrid_curated_precision.yaml
 !.github/workflows/*.yml
 
 # Índices FAISS
