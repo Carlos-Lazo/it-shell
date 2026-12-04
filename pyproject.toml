@@ -22,6 +22,7 @@ dependencies = [
 
 [project.optional-dependencies]
 dev = ["pytest>=8,<9"]
+bm25 = ["pyserini==0.22.0"]
 
 [project.scripts]
 it-shell = "semantic_search_engine.cli:main"

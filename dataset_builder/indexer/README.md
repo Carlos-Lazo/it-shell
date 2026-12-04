@@ -23,7 +23,16 @@ Los resultados relacionan cada posición del índice con `aliases.npy`, usando a
 `categoria:id`, por ejemplo `filesystem:12`.
 
 ## bm25
-Construcción de índices bm25
+El índice BM25 se construye con Pyserini/Lucene y requiere Java disponible.
+El entorno local del indexer instala Pyserini desde `requirements.txt`; si se
+usa el entorno `uv` de la raíz del proyecto, se puede instalar con:
+
+```bash
+uv sync --extra bm25
+```
+
+Construcción de índices BM25:
+
 ```bash
 python dataset_builder/indexer/bm25_indexer.py \
     --corpus ../corpus \
