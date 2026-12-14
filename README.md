@@ -85,6 +85,11 @@ uv run it-shell "crear los directorios padre que falten en /tmp/reportes" \
   --assistant ollama
 ```
 
+## Guía para la comisión
+
+La [guía de uso de la demo](docs/lightning_ai_studio.md) explica cómo probar
+Baseline, Ollama local y Groq desde la interfaz ya iniciada.
+
 Validaciones y pruebas:
 
 ```bash
