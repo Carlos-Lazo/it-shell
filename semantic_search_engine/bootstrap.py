@@ -84,7 +84,12 @@ def create_engine(
         selected_key_env = (
             config.model_api_key_env if api_key_env is None else api_key_env
         )
-        selected_api_base = api_base if api_base is not None else config.model_api_base
+        if api_base is not None:
+            selected_api_base = api_base
+        elif selected_provider == config.model_provider:
+            selected_api_base = config.model_api_base
+        else:
+            selected_api_base = None
         selected_timeout = (
             config.model_timeout if model_timeout is None else model_timeout
         )
@@ -136,7 +141,7 @@ def create_engine(
         QueryAnalyzer(),
         RulePlanner(),
         retriever,
-        query_assistant=assistant,
+        query_assistant=assistant if selected_assistant == "ollama" else None,
     )
     reranker=CrossEncoderReranker(config.reranker_model) if config.reranker_model else IdentityReranker()
     pipeline=PipelineBuilderService(
@@ -145,7 +150,10 @@ def create_engine(
         ProposalValidator(),
         candidate_assistant=assistant,
     )
-    prompts = PromptBuilderService(PromptBuilder(), llm_client=assistant)
+    prompts = PromptBuilderService(
+        PromptBuilder(),
+        llm_client=assistant if selected_assistant == "ollama" else None,
+    )
     return SemanticSearchEngine(
         retrieval,
         RerankerService(reranker),
