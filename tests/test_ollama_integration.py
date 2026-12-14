@@ -170,6 +170,55 @@ def test_bootstrap_wires_external_provider_and_reads_api_key_from_environment(mo
         patch("semantic_search_engine.bootstrap.load_config", return_value=config),
         patch("semantic_search_engine.bootstrap.SentenceTransformerEncoder"),
         patch("semantic_search_engine.bootstrap.FaissRetriever") as retriever_factory,
+        patch("semantic_search_engine.bootstrap.RetrievalService") as retrieval_factory,
+        patch("semantic_search_engine.bootstrap.IdentityReranker"),
+        patch("semantic_search_engine.bootstrap.RerankerService"),
+        patch("semantic_search_engine.bootstrap.CommandResolver") as resolver_factory,
+        patch("semantic_search_engine.bootstrap.PipelineBuilder"),
+        patch("semantic_search_engine.bootstrap.ProposalValidator"),
+        patch("semantic_search_engine.bootstrap.PipelineBuilderService") as pipeline_factory,
+        patch("semantic_search_engine.bootstrap.PromptBuilder"),
+        patch("semantic_search_engine.bootstrap.PromptBuilderService") as prompt_factory,
+        patch("semantic_search_engine.bootstrap.ResponseFormatterService"),
+        patch("semantic_search_engine.agent.ReactCommandAgent") as agent_factory,
+        patch("semantic_search_engine.agent.AgentService") as assistant_factory,
+    ):
+        create_engine(MagicMock())
+
+    agent_factory.assert_called_once_with(
+        retriever=retriever_factory.return_value,
+        command_resolver=resolver_factory.return_value,
+        model_id="gemini-3.8-flash",
+        provider="gemini",
+        api_key="test-api-key",
+        api_base=None,
+        timeout=90,
+    )
+    assert retrieval_factory.call_args.kwargs["query_assistant"] is None
+    assert pipeline_factory.call_args.kwargs["candidate_assistant"] is assistant_factory.return_value
+    assert prompt_factory.call_args.kwargs["llm_client"] is None
+
+
+def test_provider_override_does_not_inherit_ollama_api_base(monkeypatch):
+    config = EngineConfig(
+        index_path=MagicMock(),
+        aliases_path=MagicMock(),
+        corpus_path=MagicMock(),
+        embedding_model="local-model",
+        reranker_model=None,
+        retrieval_top_k=15,
+        selection=SelectionConfig(0.45, 0.04, 3),
+        assistant_backend="react",
+        model_provider="ollama",
+        model_id="qwen2.5:7b",
+        model_api_key_env="MODEL_API_KEY",
+        model_api_base="http://localhost:11434",
+    )
+    monkeypatch.setenv("GROQ_API_KEY", "test-api-key")
+    with (
+        patch("semantic_search_engine.bootstrap.load_config", return_value=config),
+        patch("semantic_search_engine.bootstrap.SentenceTransformerEncoder"),
+        patch("semantic_search_engine.bootstrap.FaissRetriever") as retriever_factory,
         patch("semantic_search_engine.bootstrap.RetrievalService"),
         patch("semantic_search_engine.bootstrap.IdentityReranker"),
         patch("semantic_search_engine.bootstrap.RerankerService"),
@@ -183,16 +232,22 @@ def test_bootstrap_wires_external_provider_and_reads_api_key_from_environment(mo
         patch("semantic_search_engine.agent.ReactCommandAgent") as agent_factory,
         patch("semantic_search_engine.agent.AgentService"),
     ):
-        create_engine(MagicMock())
+        create_engine(
+            MagicMock(),
+            assistant_backend="react",
+            model_provider="litellm",
+            model_id="groq/openai/gpt-oss-20b",
+            api_key_env="GROQ_API_KEY",
+        )
 
     agent_factory.assert_called_once_with(
         retriever=retriever_factory.return_value,
         command_resolver=resolver_factory.return_value,
-        model_id="gemini-3.8-flash",
-        provider="gemini",
+        model_id="groq/openai/gpt-oss-20b",
+        provider="litellm",
         api_key="test-api-key",
         api_base=None,
-        timeout=90,
+        timeout=config.model_timeout,
     )
 
 
