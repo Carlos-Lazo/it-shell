@@ -28,6 +28,7 @@ def create_engine(
     api_base: str | None = None,
     model_timeout: float | None = None,
 ):
+    config = load_config(config_path)
     index_path = Path(config.index_path)
     aliases_path = Path(config.aliases_path)
     corpus_path = Path(config.corpus_path)
