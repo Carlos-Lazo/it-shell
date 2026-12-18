@@ -31,7 +31,20 @@ def ensure_snapshot() -> tuple[Path, Path, Path]:
 
     print("[it-shell] Extrayendo snapshot...", file=sys.stderr, flush=True)
     with tarfile.open(tar_path, "r:gz") as tar:
-        tar.extractall(path=CACHE_BASE, filter="data")
+        if hasattr(tarfile, "data_filter"):
+            tar.extractall(path=CACHE_BASE, filter="data")
+        else:
+            base = CACHE_BASE.resolve()
+            for member in tar.getmembers():
+                dest = (CACHE_BASE / member.name).resolve()
+                if member.isdev() or not dest.is_relative_to(base):
+                    raise ValueError(f"Entrada no permitida en el snapshot: {member.name}")
+                if member.issym() or member.islnk():
+                    link_base = dest.parent if member.issym() else CACHE_BASE
+                    link_dest = (link_base / member.linkname).resolve()
+                    if not link_dest.is_relative_to(base):
+                        raise ValueError(f"Enlace no permitido en el snapshot: {member.name}")
+            tar.extractall(path=CACHE_BASE)
 
     tar_path.unlink(missing_ok=True)
 
