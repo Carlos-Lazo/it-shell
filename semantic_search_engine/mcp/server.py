@@ -38,7 +38,7 @@ def main() -> None:
     parser.add_argument(
         "--config",
         type=Path,
-        default=default_config_path(),
+        default=default_config, # antes :default_config_path(),
     )
     args = parser.parse_args()
     server = create_server(MCPToolService(create_engine(args.config)))
