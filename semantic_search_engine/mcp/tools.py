@@ -11,8 +11,39 @@ from semantic_search_engine.shared.contracts import (
 MAX_QUERY_LENGTH = 2_000
 MAX_COMMAND_LENGTH = 4_096
 MAX_TOP_K = 50
-DEFAULT_TOP_K = 10
+# DEFAULT_TOP_K = 10
 
+DEFAULT_TOP_K = 5
+
+
+def _serialize_candidate(candidate) -> dict[str, Any]:
+    return {
+        "command": candidate.command,
+        "alias": candidate.alias,
+        "category": candidate.category,
+        "intent": candidate.intent,
+        "example": candidate.example,
+        "score": round(float(candidate.score), 4),
+    }
+
+
+def _serialize_validation(command: str, proposal) -> dict[str, Any]:
+    data = asdict(proposal)
+    issues = [
+        {
+            "level": iss.get("level", "warning"),
+            "code": iss.get("code", ""),
+            "message": iss.get("message", ""),
+            "recommendation": iss.get("recommendation", ""),
+        }
+        for iss in data.get("issues", [])
+        if isinstance(iss, dict)
+    ]
+    return {
+        "command": command,
+        "executable": bool(data.get("executable", False)),
+        "issues": issues,
+    }
 
 def _validate_text(value: str, name: str, max_length: int) -> str:
     if not isinstance(value, str):
@@ -47,10 +78,7 @@ class MCPToolService:
             steps.append({
                 "id": step.id,
                 "query": step.query,
-                "candidates": [
-                    {**asdict(candidate), "score": candidate.score}
-                    for candidate in ranked
-                ],
+                "candidates": [_serialize_candidate(candidate) for candidate in ranked],
             })
         return {"query": query, "steps": steps}
 
@@ -83,4 +111,4 @@ class MCPToolService:
         proposal = self.engine.pipeline.validator.validate(
             PipelineProposal(goal=command, steps=(step,))
         )
-        return asdict(proposal)
+        return _serialize_validation(command, proposal)

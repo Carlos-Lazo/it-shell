@@ -1,0 +1,17 @@
+{
+  "mcpServers": {
+    "it-shell": {
+      "command": "uvx",
+      "args": [
+        "--from",
+        "git+https://github.com/Carlos-Lazo/it-shell/it-shell@agensi/packing",
+        "it-shell-mcp"
+      ],
+      "env": {
+        "HF_HUB_OFFLINE": "1",
+        "HF_HUB_DISABLE_PROGRESS_BARS": "1",
+        "TOKENIZERS_PARALLELISM": "false"
+      }
+    }
+  }
+}
