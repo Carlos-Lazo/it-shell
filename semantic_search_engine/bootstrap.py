@@ -28,7 +28,14 @@ def create_engine(
     api_base: str | None = None,
     model_timeout: float | None = None,
 ):
-    config=load_config(config_path)
+    index_path = Path(config.index_path)
+    aliases_path = Path(config.aliases_path)
+    corpus_path = Path(config.corpus_path)
+
+    if not (index_path.is_file() and aliases_path.is_file() and corpus_path.is_dir()):
+        from semantic_search_engine.shared.snapshot import ensure_snapshot
+
+        index_path, aliases_path, corpus_path = ensure_snapshot()
     selected_assistant = (
         config.assistant_backend
         if assistant_backend is None
@@ -60,8 +67,8 @@ def create_engine(
 
         retriever = HybridBM25Retriever.from_paths(
             config.bm25_index_path,
-            config.index_path,
-            config.aliases_path,
+            index_path,
+            aliases_path,
             encoder,
             top_k=config.retrieval_top_k,
             alpha=config.hybrid_alpha,
@@ -69,8 +76,8 @@ def create_engine(
         )
     else:
         retriever = FaissRetriever(
-            config.index_path,
-            config.aliases_path,
+            index_path,
+            aliases_path,
             encoder,
             config.allowed_categories,
         )
@@ -129,7 +136,7 @@ def create_engine(
             )
         react_agent = ReactCommandAgent(
             retriever=retriever,
-            command_resolver=CommandResolver(config.corpus_path),
+            command_resolver=CommandResolver(corpus_path),
             model_id=selected_model,
             provider=selected_provider,
             api_key=api_key,
@@ -145,7 +152,7 @@ def create_engine(
     )
     reranker=CrossEncoderReranker(config.reranker_model) if config.reranker_model else IdentityReranker()
     pipeline=PipelineBuilderService(
-        CommandResolver(config.corpus_path),
+        CommandResolver(corpus_path),
         PipelineBuilder(config.selection),
         ProposalValidator(),
         candidate_assistant=assistant,
