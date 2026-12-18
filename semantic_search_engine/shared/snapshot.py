@@ -52,5 +52,6 @@ def ensure_snapshot() -> tuple[Path, Path, Path]:
         raise FileNotFoundError(
             f"El snapshot extraído en {SNAPSHOT_DIR} no tiene la estructura esperada."
         )
-
+    print("[it-shell] Snapshot listo.", file=sys.stderr, flush=True)
+    
     return index_path, aliases_path, corpus_path

@@ -42,6 +42,7 @@ def main() -> None:
     )
     args = parser.parse_args()
     server = create_server(MCPToolService(create_engine(args.config)))
+    print("[it-shell] Servidor MCP escuchando en stdio.", file=sys.stderr, flush=True)
     server.run(transport="stdio")
 
 
