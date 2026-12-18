@@ -15,8 +15,8 @@ SNAPSHOT_DIR = CACHE_BASE / "it-shell-snapshot-v2"
 
 def ensure_snapshot() -> tuple[Path, Path, Path]:
     """Devuelve (index_path, aliases_path, corpus_path), descargando si falta."""
-    index_path = SNAPSHOT_DIR / "all-mpnet-base-v2" / "index.faiss"
-    aliases_path = SNAPSHOT_DIR / "all-mpnet-base-v2" / "aliases.npy"
+    index_path = SNAPSHOT_DIR / "sbert" / "all-mpnet-base-v2" / "index.faiss"
+    aliases_path = SNAPSHOT_DIR / "sbert" / "all-mpnet-base-v2" / "aliases.npy"
     corpus_path = SNAPSHOT_DIR / "corpus"
 
     if index_path.is_file() and aliases_path.is_file() and corpus_path.is_dir():
