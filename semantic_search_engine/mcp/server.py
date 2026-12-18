@@ -8,6 +8,9 @@ from semantic_search_engine.bootstrap import create_engine
 from semantic_search_engine.mcp.tools import MCPToolService
 from semantic_search_engine.shared.paths import default_config_path
 
+config_dir = Path(__file__).resolve().parents[1] / "config"
+installed_cfg = config_dir / "installed.yaml"
+default_config = installed_cfg if installed_cfg.is_file() else config_dir / "default.yaml"
 
 def create_server(tools: MCPToolService) -> FastMCP:
     server = FastMCP("it-shell")
